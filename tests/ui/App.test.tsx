@@ -1,0 +1,108 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it } from "vitest";
+import { App } from "../../src/ui/App";
+import { useAppStore } from "../../src/store/appStore";
+
+function makeLocks() {
+  return {
+    request: async <T,>(
+      _name: string,
+      _options: unknown,
+      callback: (lock: object) => Promise<T>,
+    ) => callback({}),
+  };
+}
+
+describe("VICE-NET profiles and shell", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    useAppStore.setState({
+      profiles: [],
+      activeProfile: null,
+      route: "dashboard",
+      loading: false,
+      readOnly: false,
+      error: null,
+      offlineSummary: null,
+    });
+    Object.defineProperty(navigator, "locks", {
+      configurable: true,
+      value: makeLocks(),
+    });
+  });
+
+  it("creates a local profile, opens the dashboard, and provides locked app placeholders", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText("Profile name"), "Mia Chen");
+    await user.selectOptions(screen.getByLabelText("Difficulty"), "ruthless");
+    await user.click(
+      screen.getByRole("button", { name: "Create local profile" }),
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Welcome back, Mia Chen" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Ruthless")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Classifieds/ }));
+    expect(
+      screen.getByRole("heading", { name: "Classifieds" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "This application unlocks in a later milestone. No game capability is active here.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument();
+  });
+
+  it("previews a save before importing it into a fresh profile", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText("Profile name"), "Original");
+    await user.click(
+      screen.getByRole("button", { name: "Create local profile" }),
+    );
+    await screen.findByRole("heading", { name: "Welcome back, Original" });
+    const exported = Object.entries(localStorage).find(([key]) =>
+      key.startsWith("neon-syndicate:slot:"),
+    )?.[1];
+    expect(exported).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Switch profile" }));
+    const file = new File([exported!], "save.json", {
+      type: "application/json",
+    });
+    Object.defineProperty(file, "text", { value: async () => exported! });
+    fireEvent.change(screen.getByLabelText("Choose a save file"), {
+      target: { files: [file] },
+    });
+    expect(await screen.findByText("Preview:")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Confirm import" }));
+    expect(
+      await screen.findByRole("heading", { name: "Welcome back, Original" }),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(useAppStore.getState().profiles).toHaveLength(2),
+    );
+  });
+
+  it("shows an error for malformed import data and keeps the profile selector available", async () => {
+    render(<App />);
+    const invalidFile = new File(["not json"], "bad.json", {
+      type: "application/json",
+    });
+    Object.defineProperty(invalidFile, "text", {
+      value: async () => "not json",
+    });
+    fireEvent.change(screen.getByLabelText("Choose a save file"), {
+      target: { files: [invalidFile] },
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Save is not valid JSON",
+    );
+    expect(
+      screen.getByRole("heading", { name: "Choose your profile" }),
+    ).toBeInTheDocument();
+  });
+});

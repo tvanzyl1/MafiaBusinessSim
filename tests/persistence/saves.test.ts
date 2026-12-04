@@ -1,0 +1,213 @@
+import { describe, expect, it } from "vitest";
+import { createInitialState } from "../../src/engine";
+import {
+  commitProfile,
+  exportProfile,
+  findRecoveryBackup,
+  loadProfile,
+  prepareImport,
+  recoverProfileFromBackup,
+} from "../../src/persistence/profiles";
+import {
+  createEnvelope,
+  decodeSave,
+  type SaveEnvelope,
+} from "../../src/persistence/save";
+import {
+  backupKey,
+  primaryKey,
+  WebLocksCoordinator,
+  type StoragePort,
+  type WriterCoordinator,
+} from "../../src/persistence/storage";
+
+class MemoryStorage implements StoragePort {
+  readonly values = new Map<string, string>();
+  failOnKey: string | null = null;
+  getItem(key: string): string | null {
+    return this.values.get(key) ?? null;
+  }
+  setItem(key: string, value: string): void {
+    if (this.failOnKey === key) throw new Error("Quota exceeded");
+    this.values.set(key, value);
+  }
+  removeItem(key: string): void {
+    this.values.delete(key);
+  }
+  keys(): string[] {
+    return [...this.values.keys()];
+  }
+}
+
+class ImmediateWriter implements WriterCoordinator {
+  async withExclusiveLock<T>(
+    _name: string,
+    action: () => Promise<T>,
+  ): Promise<T> {
+    return action();
+  }
+}
+
+class TestLockManager {
+  private locked = false;
+  async request(
+    name: string,
+    _options: unknown,
+    callback: (lock: object | null) => Promise<unknown>,
+  ) {
+    if (this.locked) return callback(null);
+    this.locked = true;
+    try {
+      return await callback({ name });
+    } finally {
+      this.locked = false;
+    }
+  }
+}
+
+function envelope(
+  profileId = "slot-a",
+  revision = 0,
+  wallMs = 10_000,
+): SaveEnvelope {
+  const gameState = createInitialState({ seed: 17, startingCashCents: 5_000 });
+  if (!gameState.ok) throw new Error(gameState.error.message);
+  return createEnvelope({
+    profileId,
+    profileName: "Test Profile",
+    wallNowMs: wallMs,
+    difficulty: "standard",
+    clock: {
+      lastCreditedWallMs: wallMs,
+      remainderMs: 2_000,
+      gameMinuteMs: 5_000,
+    },
+    gameState: { ...gameState.value, revision },
+  });
+}
+
+describe("local save envelope and profile storage", () => {
+  it("round-trips a versioned envelope as safe data", () => {
+    const source = envelope();
+    const result = decodeSave(exportProfile(source));
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value).toEqual(source);
+  });
+
+  it("migrates a v0 internal fixture and rejects future or malformed data", () => {
+    const source = envelope();
+    const v0 = { ...source, schemaVersion: 0 } as Record<string, unknown>;
+    delete v0.contentVersion;
+    delete v0.buildId;
+    const migrated = decodeSave(JSON.stringify(v0));
+    expect(migrated).toMatchObject({
+      ok: true,
+      migrated: true,
+      value: { schemaVersion: 1, contentVersion: "1", buildId: "pre-m00" },
+    });
+    expect(
+      decodeSave(JSON.stringify({ ...source, schemaVersion: 99 })),
+    ).toMatchObject({ ok: false });
+    expect(decodeSave("{bad json")).toMatchObject({ ok: false });
+    expect(
+      decodeSave(
+        JSON.stringify({
+          ...source,
+          extra: { constructor: { polluted: true } },
+        }),
+      ),
+    ).toMatchObject({ ok: false });
+    expect(decodeSave("{}", 1)).toMatchObject({ ok: false });
+  });
+
+  it("commits new slots, verifies writes, checks revisions and retains backups", async () => {
+    const storage = new MemoryStorage();
+    const writer = new ImmediateWriter();
+    await commitProfile(storage, writer, envelope(), null);
+    expect(loadProfile(storage, "slot-a")?.profileName).toBe("Test Profile");
+    const updated = envelope("slot-a", 1, 20_000);
+    const saved = await commitProfile(storage, writer, updated, 0);
+    expect(saved.backupCreated).toBe(true);
+    expect(loadProfile(storage, "slot-a")?.gameState.revision).toBe(1);
+    expect(findRecoveryBackup(storage, "slot-a")?.gameState.revision).toBe(0);
+    await expect(
+      commitProfile(storage, writer, envelope("slot-a", 2), 0),
+    ).rejects.toThrow(/revision changed/i);
+    expect(storage.getItem(backupKey("slot-a", 0))).not.toBeNull();
+  });
+
+  it("blocks a write when the backup cannot be written and preserves the primary", async () => {
+    const storage = new MemoryStorage();
+    const writer = new ImmediateWriter();
+    await commitProfile(storage, writer, envelope(), null);
+    const primaryBefore = storage.getItem(primaryKey("slot-a"));
+    storage.failOnKey = backupKey("slot-a", 0);
+    await expect(
+      commitProfile(storage, writer, envelope("slot-a", 1), 0),
+    ).rejects.toThrow(/quota exceeded/i);
+    expect(storage.getItem(primaryKey("slot-a"))).toBe(primaryBefore);
+  });
+
+  it("offers explicit backup recovery while preserving corrupt source data", async () => {
+    const storage = new MemoryStorage();
+    const writer = new ImmediateWriter();
+    await commitProfile(storage, writer, envelope(), null);
+    await commitProfile(storage, writer, envelope("slot-a", 1, 20_000), 0);
+    storage.setItem(primaryKey("slot-a"), "{corrupt");
+    const recovered = await recoverProfileFromBackup(
+      storage,
+      writer,
+      "slot-a",
+      0,
+      30_000,
+    );
+    expect(recovered.gameState.revision).toBe(0);
+    expect(recovered.revision).toBe(1);
+    expect(loadProfile(storage, "slot-a")?.revision).toBe(1);
+    expect(storage.getItem("neon-syndicate:rejected:slot-a:30000")).toBe(
+      "{corrupt",
+    );
+  });
+
+  it("imports into a fresh slot and resets its wall anchor without awarding export gap time", () => {
+    const source = envelope("old-slot", 4, 1_000);
+    const prepared = prepareImport(exportProfile(source), "new-slot", 99_000);
+    expect(prepared.envelope.profileId).toBe("new-slot");
+    expect(prepared.envelope.clock.lastCreditedWallMs).toBe(99_000);
+    expect(prepared.envelope.clock.remainderMs).toBe(2_000);
+    expect(prepared.envelope.gameState.clockMinute).toBe(
+      source.gameState.clockMinute,
+    );
+    expect(prepared.preview.profileName).toBe("Test Profile");
+  });
+
+  it("does not treat an unavailable exclusive lock as writable", async () => {
+    const unavailable: WriterCoordinator = {
+      withExclusiveLock: async () => {
+        throw new Error("Exclusive browser writing is unavailable.");
+      },
+    };
+    await expect(
+      commitProfile(new MemoryStorage(), unavailable, envelope(), null),
+    ).rejects.toThrow(/exclusive browser writing/i);
+  });
+
+  it("allows one concurrent writer and rejects the other without a stale overwrite", async () => {
+    const storage = new MemoryStorage();
+    const coordinator = new WebLocksCoordinator(
+      new TestLockManager() as unknown as LockManager,
+    );
+    await commitProfile(storage, coordinator, envelope(), null);
+    const writes = await Promise.allSettled([
+      commitProfile(storage, coordinator, envelope("slot-a", 1, 20_000), 0),
+      commitProfile(storage, coordinator, envelope("slot-a", 1, 20_001), 0),
+    ]);
+    expect(
+      writes.filter((result) => result.status === "fulfilled"),
+    ).toHaveLength(1);
+    expect(
+      writes.filter((result) => result.status === "rejected"),
+    ).toHaveLength(1);
+    expect(loadProfile(storage, "slot-a")?.revision).toBe(1);
+  });
+});

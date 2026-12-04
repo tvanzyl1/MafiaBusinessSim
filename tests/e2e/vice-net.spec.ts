@@ -1,0 +1,215 @@
+import { expect, test } from "@playwright/test";
+import { Buffer } from "node:buffer";
+
+test("profile creation survives reload and selection returns to the dashboard", async ({
+  page,
+}) => {
+  const consoleErrors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") consoleErrors.push(message.text());
+  });
+  await page.goto("/");
+  await page.getByLabel("Profile name").fill("Mia Chen");
+  await page.getByLabel("Difficulty").selectOption("ruthless");
+  await page.getByRole("button", { name: "Create local profile" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Welcome back, Mia Chen" }),
+  ).toBeVisible();
+  await page.reload();
+  await page.evaluate(() => {
+    const entry = Object.entries(localStorage).find(([key]) =>
+      key.startsWith("neon-syndicate:slot:"),
+    );
+    if (!entry) throw new Error("Created profile was not stored.");
+    const envelope = JSON.parse(entry[1]);
+    envelope.clock.lastCreditedWallMs -= 120_000;
+    localStorage.setItem(entry[0], JSON.stringify(envelope));
+  });
+  await page.getByRole("button", { name: "Select" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Welcome back, Mia Chen" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/Return summary: \d+ game minutes credited/),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Dismiss" }).click();
+  await expect(page.getByText("Ruthless")).toBeVisible();
+  expect(consoleErrors).toEqual([]);
+});
+
+test("exports a committed save and imports it into a fresh slot after preview", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Profile name").fill("Transfer Me");
+  await page.getByRole("button", { name: "Create local profile" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Welcome back, Transfer Me" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Settings" }).click();
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export committed save" }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe("neon-syndicate-Transfer-Me.json");
+  const raw = await page.evaluate(
+    () =>
+      Object.entries(localStorage).find(([key]) =>
+        key.startsWith("neon-syndicate:slot:"),
+      )?.[1] ?? "",
+  );
+  await page.getByRole("button", { name: "Switch profile" }).click();
+  await page.getByLabel("Choose a save file").setInputFiles({
+    name: "export.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(raw),
+  });
+  await expect(page.getByText(/Preview: Transfer Me/)).toBeVisible();
+  await page.getByRole("button", { name: "Confirm import" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Welcome back, Transfer Me" }),
+  ).toBeVisible();
+  const profileCount = await page.evaluate(
+    () =>
+      Object.keys(localStorage).filter((key) =>
+        key.startsWith("neon-syndicate:slot:"),
+      ).length,
+  );
+  expect(profileCount).toBe(2);
+});
+
+test("rejects invalid imports and exposes save failures as a read-only profile", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Choose a save file").setInputFiles({
+    name: "bad.json",
+    mimeType: "application/json",
+    buffer: Buffer.from("not json"),
+  });
+  await expect(page.getByRole("alert")).toContainText("Save is not valid JSON");
+  await page.getByLabel("Profile name").fill("Storage Failure");
+  await page.getByRole("button", { name: "Create local profile" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Welcome back, Storage Failure" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Switch profile" }).click();
+  await page.evaluate(() => {
+    const entry = Object.entries(localStorage).find(([key]) =>
+      key.startsWith("neon-syndicate:slot:"),
+    );
+    if (!entry) throw new Error("Created profile was not stored.");
+    const envelope = JSON.parse(entry[1]);
+    envelope.clock.lastCreditedWallMs -= 60_000;
+    localStorage.setItem(entry[0], JSON.stringify(envelope));
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key: string, value: string) {
+      if (key.startsWith("neon-syndicate:slot:"))
+        throw new DOMException("quota exceeded", "QuotaExceededError");
+      original.call(this, key, value);
+    };
+  });
+  await page.getByRole("button", { name: "Select" }).click();
+  await expect(page.getByText("READ-ONLY PROFILE")).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText(/quota exceeded/i);
+});
+
+test("shows same-origin updates and saves before the reload", async ({
+  page,
+}) => {
+  await page.route("**/version.json**", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        appVersion: "0.2.0",
+        buildId: "next-build",
+        schemaVersion: 1,
+      }),
+    }),
+  );
+  await page.goto("/");
+  await page.getByLabel("Profile name").fill("Update Save");
+  await page.getByRole("button", { name: "Create local profile" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Welcome back, Update Save" }),
+  ).toBeVisible();
+  const revisionBefore = await page.evaluate(
+    () =>
+      JSON.parse(
+        Object.entries(localStorage).find(([key]) =>
+          key.startsWith("neon-syndicate:slot:"),
+        )![1],
+      ).revision as number,
+  );
+  await expect(page.getByText("Version 0.2.0 is ready.")).toBeVisible();
+  await page.getByRole("button", { name: "Save and reload" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Choose your profile" }),
+  ).toBeVisible();
+  const revisionAfter = await page.evaluate(
+    () =>
+      JSON.parse(
+        Object.entries(localStorage).find(([key]) =>
+          key.startsWith("neon-syndicate:slot:"),
+        )![1],
+      ).revision as number,
+  );
+  expect(revisionAfter).toBeGreaterThan(revisionBefore);
+});
+
+test("requires confirmation before deleting a profile and its backups", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Profile name").fill("Delete Me");
+  await page.getByRole("button", { name: "Create local profile" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Welcome back, Delete Me" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Settings" }).click();
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page
+    .getByRole("button", { name: "Delete this profile and its backups" })
+    .click();
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page
+    .getByRole("button", { name: "Delete this profile and its backups" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Choose your profile" }),
+  ).toBeVisible();
+  await expect(page.getByText("No local profiles yet.")).toBeVisible();
+});
+
+test("keeps the dashboard readable at required viewport widths and supports keyboard navigation", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Profile name").fill("Viewport Check");
+  await page.getByRole("button", { name: "Create local profile" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Welcome back, Viewport Check" }),
+  ).toBeVisible();
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const dimensions = await page.evaluate(() => ({
+      pageWidth: document.documentElement.scrollWidth,
+      viewportWidth: innerWidth,
+    }));
+    expect(
+      dimensions.pageWidth,
+      `horizontal overflow at ${width}px`,
+    ).toBeLessThanOrEqual(dimensions.viewportWidth);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.keyboard.press("Tab");
+  await expect(page.locator(":focus-visible")).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "VICE-NET applications" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Banking" })).toContainText(
+    "Banking",
+  );
+  await expect(page.getByLabel(/password/i)).toHaveCount(0);
+});

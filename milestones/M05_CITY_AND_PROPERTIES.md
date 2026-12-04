@@ -1,0 +1,25 @@
+# M05 — Fixed city map and property/lease market
+
+Status: not started. Prerequisite: M04 accepted by owner.
+
+## Read first
+
+[AGENTS.md](../AGENTS.md), [status](../DEVELOPMENT_STATUS.md), [decision register](../docs/24_DECISION_REGISTER.md), [rules](../docs/02_GAME_RULES.md), and [05_ECONOMY_AND_FINANCE](../docs/05_ECONOMY_AND_FINANCE.md), [06_CITY_AND_TERRITORY](../docs/06_CITY_AND_TERRITORY.md), [07_PROPERTY_AND_BUSINESSES](../docs/07_PROPERTY_AND_BUSINESSES.md), [15_UI_AND_VISUAL_IDENTITY](../docs/15_UI_AND_VISUAL_IDENTITY.md), [17_DOMAIN_MODELS](../docs/17_DOMAIN_MODELS.md), [18_CONTENT_SCHEMAS](../docs/18_CONTENT_SCHEMAS.md).
+
+## Implement
+
+Author original SVG geography of 12 districts, initially three accessible; fixed parcels and 20–30 named properties, four property types. List/view/buy/sell/lease, ownership and occupancy validation, rent obligations; property dashboard and map/list selection. Existing major factions can appear as static ownership.
+
+## Acceptance and required tests
+
+Map accessible on mobile and keyboard; buy/lease requires funds and valid occupancy; competing acquisition no duplicate owner; tenant preserved on sale, conflicting lease rejected; rent/arrears ledger; locked district explains requirements.
+
+In addition: add traceability to applicable SIM invariants, test positive/negative/boundary cases, run all applicable prior regression suites and `npm run validate`; report actual results. Perform relevant manual desktop/mobile smoke (or disclose unavailable). Review save compatibility, deterministic behavior, accessibility and no scope drift. A check not run is not passed.
+
+## Scope boundary
+
+No autonomous rivals, influence simulation or construction yet.
+
+## Handoff
+
+Update DEVELOPMENT_STATUS.md and CHANGELOG.md, record material decisions and any unverified items. Report files changed, commands/results, acceptance checklist, known defects and next action. Stop and request owner acceptance; do not start the next milestone. Next: M06, only after owner acceptance.
