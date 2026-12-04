@@ -4,6 +4,15 @@ import { nextProfileId } from "../application/profileManager";
 import { LocalStoragePort } from "../persistence/storage";
 import type { SaveEnvelope } from "../persistence/save";
 import { useAppStore } from "../store/appStore";
+import { FALLBACK_OFFER_ID } from "../engine/personal";
+import type { PersonalCommand } from "../engine";
+import {
+  EXPENSE_MULTIPLIER_BPS,
+  CONTACT_DEFINITIONS,
+  HOUSING_DEFINITIONS,
+  JOB_DEFINITIONS,
+  VEHICLE_DEFINITIONS,
+} from "../content/personal";
 
 type UpdateManifest = {
   appVersion: string;
@@ -11,15 +20,21 @@ type UpdateManifest = {
   schemaVersion: number;
 };
 
+type PersonalAction = PersonalCommand extends infer Command
+  ? Command extends { requestId: string }
+    ? Omit<Command, "requestId">
+    : never
+  : never;
+
 const apps = [
   { id: "dashboard", label: "Dashboard", icon: "▦", available: true },
-  { id: "classifieds", label: "Classifieds", icon: "▤" },
-  { id: "contacts", label: "Contacts", icon: "♧" },
-  { id: "banking", label: "Banking", icon: "$" },
+  { id: "classifieds", label: "Classifieds", icon: "▤", available: true },
+  { id: "contacts", label: "Contacts", icon: "♧", available: true },
+  { id: "banking", label: "Banking", icon: "$", available: true },
   { id: "city-map", label: "City Map", icon: "⌖" },
   { id: "messages", label: "Messages", icon: "✉" },
   { id: "properties", label: "Properties", icon: "⌂" },
-  { id: "garage", label: "Garage", icon: "▱" },
+  { id: "garage", label: "Garage", icon: "▱", available: true },
   { id: "businesses", label: "Businesses", icon: "▥" },
   { id: "operations", label: "Operations", icon: "◷" },
   { id: "personnel", label: "Personnel", icon: "♙" },
@@ -44,6 +59,7 @@ export function App() {
   const refreshProfiles = useAppStore((state) => state.refreshProfiles);
   const createLocalProfile = useAppStore((state) => state.createLocalProfile);
   const selectLocalProfile = useAppStore((state) => state.selectLocalProfile);
+  const issueCommand = useAppStore((state) => state.issueCommand);
   const checkpoint = useAppStore((state) => state.checkpoint);
   const deleteActiveProfile = useAppStore((state) => state.deleteActiveProfile);
   const logout = useAppStore((state) => state.logout);
@@ -155,6 +171,14 @@ export function App() {
     } catch {
       /* Error remains visible in the store. */
     }
+  }
+
+  function issuePersonal(command: PersonalAction) {
+    if (!activeProfile) return;
+    void issueCommand({
+      ...command,
+      requestId: `ui:${activeProfile.profileId}:${command.type}:${activeProfile.revision}`,
+    } as PersonalCommand);
   }
 
   async function readImport(file: File | undefined) {
@@ -455,6 +479,26 @@ export function App() {
           )}
           {route === "dashboard" ? (
             <Dashboard envelope={activeProfile} />
+          ) : route === "classifieds" ? (
+            <Classifieds
+              envelope={activeProfile}
+              loading={loading || readOnly}
+              onCommand={issuePersonal}
+            />
+          ) : route === "contacts" ? (
+            <Contacts envelope={activeProfile} />
+          ) : route === "garage" ? (
+            <Garage
+              envelope={activeProfile}
+              loading={loading || readOnly}
+              onCommand={issuePersonal}
+            />
+          ) : route === "banking" ? (
+            <Banking
+              envelope={activeProfile}
+              loading={loading || readOnly}
+              onCommand={issuePersonal}
+            />
           ) : route === "settings" ? (
             <section
               className="page-content"
@@ -581,15 +625,25 @@ function Dashboard({ envelope }: { envelope: SaveEnvelope }) {
           : "Winter";
   const cash =
     envelope.gameState.accounts["account.player.cash"]?.balanceCents ?? 0;
+  const personal = envelope.gameState.personal;
+  const activeOperation = personal.operations.find(
+    (operation) => operation.status === "active",
+  );
+  const activeJob = activeOperation
+    ? JOB_DEFINITIONS.find((job) => job.id === activeOperation.jobDefinitionId)
+    : null;
+  const completedJob = personal.operations.some(
+    (operation) => operation.status === "completed",
+  );
   return (
     <section className="page-content" aria-labelledby="dashboard-heading">
       <p className="eyebrow">SAN PALMERA · PRIVATE NETWORK</p>
       <h1 id="dashboard-heading">
-        Welcome back, <span>{envelope.profileName}</span>
+        Welcome back, <span>{personal.playerName}</span>
       </h1>
       <p className="intro">
-        Your local city desk is online. Management systems will appear as their
-        milestones are implemented.
+        You are independent in San Palmera. Take work, meet people and build up
+        your options one decision at a time.
       </p>
       <div className="stats-grid">
         <Stat
@@ -604,8 +658,12 @@ function Dashboard({ envelope }: { envelope: SaveEnvelope }) {
         />
         <Stat
           label="ACTIVE OPERATIONS"
-          value="Locked"
-          detail="Available with the operations milestone"
+          value={activeJob?.name ?? "None"}
+          detail={
+            activeOperation
+              ? `${remainingMinutes(activeOperation.dueMinute, clockMinute)} game minutes remaining`
+              : "No personal job in progress"
+          }
         />
         <Stat
           label="PROFILE STATUS"
@@ -617,12 +675,72 @@ function Dashboard({ envelope }: { envelope: SaveEnvelope }) {
         <section className="panel">
           <h2>City desk</h2>
           <p className="muted">
-            The foundation is ready. Your story begins when the first playable
-            systems arrive.
+            Local work is available through Classifieds. Job outcomes and
+            payments settle on the city clock.
           </p>
-          <div className="empty-state">
-            No active jobs, businesses, or city reports yet.
-          </div>
+          {activeOperation && activeJob ? (
+            <div className="empty-state" role="status">
+              <span>
+                {activeJob.name} ·{" "}
+                {remainingMinutes(activeOperation.dueMinute, clockMinute)} game
+                minutes left
+              </span>
+            </div>
+          ) : (
+            <div className="empty-state">No personal job in progress.</div>
+          )}
+        </section>
+        <section className="panel">
+          <h2>First steps</h2>
+          <ul className="status-list">
+            <li>
+              <Goal complete={completedJob} label="Complete your first job" />
+            </li>
+            <li>
+              <Goal
+                complete={personal.vehicles.length > 0}
+                label="Acquire transport"
+              />
+            </li>
+            <li>
+              <Goal
+                complete={personal.contacts.length >= 3}
+                label="Meet three contacts"
+              />
+            </li>
+          </ul>
+          <p className="muted">
+            {personal.contacts.length} contact
+            {personal.contacts.length === 1 ? "" : "s"} met.
+          </p>
+        </section>
+        <section className="panel">
+          <h2>Home and expenses</h2>
+          <p>{HOUSING_DEFINITIONS[personal.housingId].name}</p>
+          <p className="muted">
+            Daily rent and living costs are settled by the city clock. Unpaid
+            costs become arrears.
+          </p>
+          <p>
+            Current arrears:{" "}
+            <strong>{formatMoney(personal.arrearsCents)}</strong>
+          </p>
+        </section>
+        <section className="panel">
+          <h2>Contacts</h2>
+          <ul className="status-list">
+            {personal.contacts.slice(0, 3).map((contact) => (
+              <li key={contact.id}>
+                <span className="status-dot" aria-hidden="true" />{" "}
+                {contact.name} · {contact.role}
+              </li>
+            ))}
+          </ul>
+          <p className="muted">
+            {personal.contacts.length < 3
+              ? "More connections can be met through completed jobs."
+              : "Your local network is growing."}
+          </p>
         </section>
         <section className="panel">
           <h2>System status</h2>
@@ -632,18 +750,342 @@ function Dashboard({ envelope }: { envelope: SaveEnvelope }) {
               saved
             </li>
             <li>
-              <span className="status-dot" aria-hidden="true" /> Offline clock
-              ready
+              <span className="status-dot" aria-hidden="true" /> Personal clock
+              and expenses active
             </li>
             <li>
-              <span className="status-dot muted-dot" aria-hidden="true" /> Game
-              systems unlock by milestone
+              <span className="status-dot muted-dot" aria-hidden="true" />{" "}
+              Businesses and properties remain locked
             </li>
           </ul>
         </section>
       </div>
     </section>
   );
+}
+
+function Goal({ complete, label }: { complete: boolean; label: string }) {
+  return (
+    <>
+      <span
+        className={`status-dot ${complete ? "" : "muted-dot"}`}
+        aria-hidden="true"
+      />{" "}
+      {complete ? "Complete" : "Next"}: {label}
+    </>
+  );
+}
+
+function Classifieds({
+  envelope,
+  loading,
+  onCommand,
+}: {
+  envelope: SaveEnvelope;
+  loading: boolean;
+  onCommand: (command: PersonalAction) => void;
+}) {
+  const state = envelope.gameState;
+  const activeOperation = state.personal.operations.find(
+    (operation) => operation.status === "active",
+  );
+  const activeJob = activeOperation
+    ? JOB_DEFINITIONS.find((job) => job.id === activeOperation.jobDefinitionId)
+    : undefined;
+  const operationActive = activeOperation !== undefined;
+  const contacts = new Set(
+    state.personal.contacts.map((contact) => contact.id),
+  );
+  const maxCapacity = Math.max(
+    0,
+    ...state.personal.vehicles.map((vehicle) => vehicle.cargoCapacityUnits),
+  );
+  const fallbackAvailable = envelope.difficulty !== "hardcore";
+  return (
+    <section className="page-content" aria-labelledby="classifieds-heading">
+      <p className="eyebrow">VICE-NET / CLASSIFIEDS</p>
+      <h1 id="classifieds-heading">Local work</h1>
+      <p className="intro">
+        Offers are local, time-limited work. One personal job can run at a time;
+        payment is recorded when it completes.
+      </p>
+      {activeOperation && activeJob && (
+        <p className="notice warning" role="status">
+          {activeJob.name}:{" "}
+          {remainingMinutes(activeOperation.dueMinute, state.clockMinute)} game
+          minutes remaining. Payment is recorded at completion.
+        </p>
+      )}
+      {!fallbackAvailable && (
+        <p className="notice warning" role="status">
+          Guaranteed fallback work is unavailable on Hardcore.
+        </p>
+      )}
+      <div className="job-list">
+        {fallbackAvailable && (
+          <article className="panel job-card">
+            <p className="eyebrow">GUARANTEED FALLBACK</p>
+            <h2>
+              {JOB_DEFINITIONS.find((job) => job.guaranteedFallback)!.name}
+            </h2>
+            <p>
+              {
+                JOB_DEFINITIONS.find((job) => job.guaranteedFallback)!
+                  .description
+              }
+            </p>
+            <p>
+              {
+                JOB_DEFINITIONS.find((job) => job.guaranteedFallback)!
+                  .durationMinutes
+              }{" "}
+              game minutes ·{" "}
+              {formatMoney(
+                JOB_DEFINITIONS.find((job) => job.guaranteedFallback)!
+                  .rewardCents,
+              )}
+            </p>
+            <button
+              type="button"
+              disabled={loading || operationActive}
+              onClick={() =>
+                onCommand({ type: "startJob", offerId: FALLBACK_OFFER_ID })
+              }
+            >
+              Start fallback job
+            </button>
+          </article>
+        )}
+        {state.personal.offers.map((offer) => {
+          const job = JOB_DEFINITIONS.find(
+            (definition) => definition.id === offer.definitionId,
+          )!;
+          const hasContacts = job.requirementContactIds.every((id) =>
+            contacts.has(id),
+          );
+          const hasVehicle = maxCapacity >= job.minimumCargoCapacityUnits;
+          return (
+            <article className="panel job-card" key={offer.offerId}>
+              <p className="eyebrow">
+                OFFER · EXPIRES DAY {dayNumber(offer.expiresAtMinute)}
+              </p>
+              <h2>{job.name}</h2>
+              <p>{job.description}</p>
+              <p>
+                {job.durationMinutes} game minutes ·{" "}
+                {formatMoney(job.rewardCents)}
+              </p>
+              {!hasContacts && (
+                <p className="muted">Meet the required contact first.</p>
+              )}
+              {!hasVehicle && (
+                <p className="muted">
+                  Requires transport with {job.minimumCargoCapacityUnits} cargo
+                  unit.
+                </p>
+              )}
+              <button
+                type="button"
+                disabled={
+                  loading || operationActive || !hasContacts || !hasVehicle
+                }
+                onClick={() =>
+                  onCommand({ type: "startJob", offerId: offer.offerId })
+                }
+              >
+                Accept job
+              </button>
+            </article>
+          );
+        })}
+      </div>
+      {state.personal.offers.length === 0 && (
+        <p className="empty-state">
+          No rotating offers right now. Check back after the next daily refresh.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function Contacts({ envelope }: { envelope: SaveEnvelope }) {
+  const known = new Map(
+    envelope.gameState.personal.contacts.map((contact) => [
+      contact.id,
+      contact,
+    ]),
+  );
+  return (
+    <section className="page-content" aria-labelledby="contacts-heading">
+      <p className="eyebrow">VICE-NET / CONTACTS</p>
+      <h1 id="contacts-heading">Local network</h1>
+      <p className="intro">
+        Contacts can open new work. Your local network grows through completed
+        jobs.
+      </p>
+      <div className="contact-list">
+        {envelope.gameState.personal.contacts.map((contact) => (
+          <article className="panel" key={contact.id}>
+            <h2>{contact.name}</h2>
+            <p>{contact.role}</p>
+            <small>Met on Day {dayNumber(contact.metMinute)}</small>
+          </article>
+        ))}
+      </div>
+      <p className="muted">
+        {CONTACT_DEFINITIONS.length - known.size} more local connections can be
+        discovered.
+      </p>
+    </section>
+  );
+}
+
+function Garage({
+  envelope,
+  loading,
+  onCommand,
+}: {
+  envelope: SaveEnvelope;
+  loading: boolean;
+  onCommand: (command: PersonalAction) => void;
+}) {
+  const state = envelope.gameState;
+  const cash = state.accounts["account.player.cash"]?.balanceCents ?? 0;
+  const owned = new Map(
+    state.personal.vehicles.map((vehicle) => [vehicle.definitionId, vehicle]),
+  );
+  return (
+    <section className="page-content" aria-labelledby="garage-heading">
+      <p className="eyebrow">VICE-NET / GARAGE</p>
+      <h1 id="garage-heading">Transport</h1>
+      <p className="intro">
+        Transport is an owned asset. Job requirements are checked before an
+        assignment starts.
+      </p>
+      <div className="job-list">
+        {VEHICLE_DEFINITIONS.map((vehicle) => {
+          const instance = owned.get(vehicle.id);
+          return (
+            <article className="panel job-card" key={vehicle.id}>
+              <p className="eyebrow">
+                {vehicle.cargoCapacityUnits} CARGO UNIT
+                {vehicle.cargoCapacityUnits === 1 ? "" : "S"}
+              </p>
+              <h2>{vehicle.name}</h2>
+              <p>{vehicle.description}</p>
+              <p>
+                {instance
+                  ? `Owned · purchased Day ${dayNumber(instance.purchasedMinute)}`
+                  : formatMoney(vehicle.purchasePriceCents)}
+              </p>
+              {!instance && (
+                <button
+                  type="button"
+                  disabled={loading || cash < vehicle.purchasePriceCents}
+                  onClick={() =>
+                    onCommand({
+                      type: "purchaseVehicle",
+                      vehicleDefinitionId: vehicle.id,
+                    })
+                  }
+                >
+                  {cash < vehicle.purchasePriceCents
+                    ? "Not enough cash"
+                    : `Purchase ${vehicle.name}`}
+                </button>
+              )}
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function Banking({
+  envelope,
+  loading,
+  onCommand,
+}: {
+  envelope: SaveEnvelope;
+  loading: boolean;
+  onCommand: (command: PersonalAction) => void;
+}) {
+  const state = envelope.gameState;
+  const personal = state.personal;
+  const cash = state.accounts["account.player.cash"]?.balanceCents ?? 0;
+  const baseHousing = HOUSING_DEFINITIONS[personal.housingId];
+  const multiplier = EXPENSE_MULTIPLIER_BPS[personal.difficulty];
+  const rentCents = Math.floor(
+    (baseHousing.dailyRentCents * multiplier) / 10_000,
+  );
+  const livingCents = Math.floor(
+    (baseHousing.dailyLivingCents * multiplier) / 10_000,
+  );
+  const payAmount = Math.min(cash, personal.arrearsCents);
+  return (
+    <section className="page-content" aria-labelledby="banking-heading">
+      <p className="eyebrow">VICE-NET / BANKING</p>
+      <h1 id="banking-heading">Cash and obligations</h1>
+      <div className="panel settings-panel">
+        <h2>Available cash</h2>
+        <p className="money-value">{formatMoney(cash)} USD</p>
+        <p className="muted">
+          Bank accounts and transfers are not available yet; this view tracks
+          personal cash and recurring costs.
+        </p>
+      </div>
+      <div className="panel settings-panel">
+        <h2>Daily expenses</h2>
+        <p>{baseHousing.name}</p>
+        <ul>
+          <li>Rent: {formatMoney(rentCents)} per day</li>
+          <li>Basic living costs: {formatMoney(livingCents)} per day</li>
+        </ul>
+        <p>Unpaid costs become arrears; cash never goes below zero.</p>
+      </div>
+      <div className="panel settings-panel">
+        <h2>Arrears</h2>
+        <p className="money-value">{formatMoney(personal.arrearsCents)}</p>
+        {payAmount > 0 && (
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() =>
+              onCommand({ type: "payArrears", amountCents: payAmount })
+            }
+          >
+            Pay {formatMoney(payAmount)}
+          </button>
+        )}
+        {personal.arrearsCents > 0 &&
+          personal.housingId === "housing.southside-apartment" && (
+            <div className="import-preview">
+              <p>
+                Recovery option: move to the lower-rent motel. This changes
+                future rent; existing arrears remain due.
+              </p>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() =>
+                  onCommand({
+                    type: "changeHousing",
+                    housingId: "housing.motel",
+                  })
+                }
+              >
+                Move to motel
+              </button>
+            </div>
+          )}
+      </div>
+    </section>
+  );
+}
+
+function remainingMinutes(dueMinute: number, currentMinute: number): number {
+  return Math.max(0, dueMinute - currentMinute);
 }
 
 function Stat({
@@ -669,7 +1111,8 @@ function Footer() {
     <footer className="taskbar">
       <span>NEON SYNDICATE: 1986</span>
       <span>
-        APP {__APP_VERSION__} · BUILD {__BUILD_ID__} · SCHEMA 1
+        APP {__APP_VERSION__} · BUILD {__BUILD_ID__} · SCHEMA{" "}
+        {__SCHEMA_VERSION__}
       </span>
     </footer>
   );

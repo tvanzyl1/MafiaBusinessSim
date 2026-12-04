@@ -9,6 +9,7 @@ import {
 } from "../persistence/profiles";
 import type { SaveEnvelope } from "../persistence/save";
 import type { StoragePort, WriterCoordinator } from "../persistence/storage";
+import { STARTING_CASH_DOLLARS } from "../content/personal";
 
 export function nextProfileId(storage: StoragePort): string {
   const ids = listProfiles(storage).map(({ profileId }) => profileId);
@@ -31,12 +32,18 @@ export async function createProfile(input: {
   if (!profileName || profileName.length > 80)
     throw new Error("Enter a profile name between 1 and 80 characters.");
   const profileId = nextProfileId(input.storage);
-  const state = createInitialState({ seed: 1986, startingCashCents: 0 });
+  const startingCashCents = startingCashForDifficulty(input.difficulty);
+  const state = createInitialState({
+    seed: 1986,
+    startingCashCents,
+    playerName: profileName,
+    difficulty: input.difficulty,
+  });
   if (!state.ok) throw new Error(state.error.message);
   const envelope: SaveEnvelope = {
     format: "neon-syndicate-save",
-    schemaVersion: 1,
-    contentVersion: "1",
+    schemaVersion: 2,
+    contentVersion: "2",
     gameVersion: __APP_VERSION__,
     buildId: __BUILD_ID__,
     profileId,
@@ -54,6 +61,13 @@ export async function createProfile(input: {
   };
   await commitProfile(input.storage, input.writer, envelope, null);
   return envelope;
+}
+
+export function startingCashForDifficulty(difficulty: Difficulty): number {
+  const startingDollars = {
+    ...STARTING_CASH_DOLLARS,
+  } satisfies Record<Difficulty, number>;
+  return startingDollars[difficulty] * 100;
 }
 
 export async function selectProfile(input: {

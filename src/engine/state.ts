@@ -1,9 +1,12 @@
 import { createRng } from "./rng";
-import type { GameState, Result } from "./types";
+import { initializePersonalState } from "./personal";
+import type { GameDifficulty, GameState, Result } from "./types";
 
 export function createInitialState(options: {
   seed: number;
   startingCashCents: number;
+  playerName?: string;
+  difficulty?: GameDifficulty;
 }): Result<GameState> {
   const { seed, startingCashCents } = options;
   if (!Number.isSafeInteger(startingCashCents) || startingCashCents < 0) {
@@ -31,17 +34,45 @@ export function createInitialState(options: {
       currency: "USD" as const,
       balanceCents: -startingCashCents,
     },
+    "account.player.arrears": {
+      id: "account.player.arrears",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
+    "account.expense.rent": {
+      id: "account.expense.rent",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
+    "account.expense.living": {
+      id: "account.expense.living",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
+    "account.asset.vehicles": {
+      id: "account.asset.vehicles",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
   };
+
+  const personal = initializePersonalState({
+    playerName: options.playerName ?? "Player",
+    difficulty: options.difficulty ?? "standard",
+    clockMinute: 0,
+    rng: rng.value,
+    nextId: 2,
+  });
 
   return {
     ok: true,
     value: {
-      stateVersion: 1,
+      stateVersion: 2,
       revision: 0,
       clockMinute: 0,
       playerId,
-      rng: rng.value,
-      nextId: 2,
+      rng: personal.rng,
+      nextId: personal.nextId,
       accounts,
       journal: [
         {
@@ -59,7 +90,8 @@ export function createInitialState(options: {
         },
       ],
       appliedRequestIds: ["system.opening_balance"],
-      scheduledTasks: [],
+      scheduledTasks: personal.scheduledTasks,
+      personal: personal.personal,
     },
   };
 }

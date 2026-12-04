@@ -47,12 +47,10 @@ describe("VICE-NET profiles and shell", () => {
     expect(screen.getByText("Ruthless")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Classifieds/ }));
     expect(
-      screen.getByRole("heading", { name: "Classifieds" }),
+      screen.getByRole("heading", { name: "Local work" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(
-        "This application unlocks in a later milestone. No game capability is active here.",
-      ),
+      screen.getByRole("button", { name: "Start fallback job" }),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument();
   });

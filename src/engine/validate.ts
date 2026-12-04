@@ -1,8 +1,14 @@
 import type { DomainError, GameState, Result } from "./types";
+import {
+  CONTACT_DEFINITIONS,
+  HOUSING_DEFINITIONS,
+  JOB_DEFINITIONS,
+  VEHICLE_DEFINITIONS,
+} from "../content/personal";
 
 export function validateState(state: GameState): Result<true> {
   if (
-    state.stateVersion !== 1 ||
+    state.stateVersion !== 2 ||
     !Number.isSafeInteger(state.revision) ||
     state.revision < 0 ||
     !Number.isSafeInteger(state.clockMinute) ||
@@ -36,6 +42,11 @@ export function validateState(state: GameState): Result<true> {
       "Player identity, next ID counter, or player account is invalid.",
     );
   }
+  if (!validatePersonalState(state))
+    return invalid(
+      "INVALID_TASK",
+      "Personal profile, offers, operations or expenses are invalid.",
+    );
 
   const balances = new Map<string, number>();
   for (const [accountId, account] of Object.entries(state.accounts)) {
@@ -108,16 +119,141 @@ export function validateState(state: GameState): Result<true> {
       !Number.isSafeInteger(task.dueMinute) ||
       task.dueMinute <= state.clockMinute ||
       !Number.isSafeInteger(task.phase) ||
-      task.phase < 0 ||
-      !Number.isSafeInteger(task.amountCents) ||
-      task.amountCents <= 0 ||
-      !state.accounts[task.accountId]
+      task.phase < 0
     ) {
       return invalid("INVALID_TASK", `Scheduled task ${task.id} is invalid.`);
     }
+    if (
+      (task.kind === "credit" &&
+        (!Number.isSafeInteger(task.amountCents) ||
+          task.amountCents <= 0 ||
+          !state.accounts[task.accountId])) ||
+      (task.kind === "operation_completion" &&
+        !state.personal.operations.some(
+          (operation) =>
+            operation.operationId === task.operationId &&
+            operation.status === "active" &&
+            operation.dueMinute === task.dueMinute,
+        )) ||
+      (task.kind === "daily_expense" &&
+        task.expense !== "rent" &&
+        task.expense !== "living") ||
+      (task.kind === "offer_refresh" &&
+        task.dueMinute !== state.personal.nextOfferRefreshMinute)
+    )
+      return invalid("INVALID_TASK", `Scheduled task ${task.id} is invalid.`);
     taskIds.add(task.id);
   }
+  if (
+    state.personal.operations.some(
+      (operation) =>
+        operation.status === "active" &&
+        !state.scheduledTasks.some(
+          (task) =>
+            task.kind === "operation_completion" &&
+            task.operationId === operation.operationId,
+        ),
+    )
+  )
+    return invalid(
+      "INVALID_TASK",
+      "Active personal operation has no completion task.",
+    );
   return { ok: true, value: true };
+}
+
+function validatePersonalState(state: GameState): boolean {
+  const personal = state.personal;
+  if (
+    !personal ||
+    typeof personal.playerName !== "string" ||
+    personal.playerName.trim().length < 1 ||
+    personal.playerName.length > 80 ||
+    !["casual", "standard", "ruthless", "hardcore"].includes(
+      personal.difficulty,
+    ) ||
+    !Object.hasOwn(HOUSING_DEFINITIONS, personal.housingId) ||
+    !Number.isSafeInteger(personal.arrearsCents) ||
+    personal.arrearsCents < 0 ||
+    !Number.isSafeInteger(personal.nextOfferRefreshMinute) ||
+    personal.nextOfferRefreshMinute <= state.clockMinute
+  )
+    return false;
+  if (
+    state.accounts["account.player.arrears"]?.balanceCents !==
+    -personal.arrearsCents
+  )
+    return false;
+  const contacts = new Set<string>();
+  for (const contact of personal.contacts) {
+    if (
+      contacts.has(contact.id) ||
+      !CONTACT_DEFINITIONS.some(
+        (definition) =>
+          definition.id === contact.id &&
+          definition.namePool.includes(contact.name) &&
+          definition.role === contact.role,
+      ) ||
+      !Number.isSafeInteger(contact.metMinute) ||
+      contact.metMinute < 0 ||
+      contact.metMinute > state.clockMinute
+    )
+      return false;
+    contacts.add(contact.id);
+  }
+  const offers = new Set<string>();
+  for (const offer of personal.offers) {
+    if (
+      offers.has(offer.offerId) ||
+      !JOB_DEFINITIONS.some(
+        (job) => job.id === offer.definitionId && !job.guaranteedFallback,
+      ) ||
+      !Number.isSafeInteger(offer.expiresAtMinute) ||
+      offer.expiresAtMinute <= state.clockMinute
+    )
+      return false;
+    offers.add(offer.offerId);
+  }
+  const operationIds = new Set<string>();
+  let activeOperations = 0;
+  for (const operation of personal.operations) {
+    if (
+      operationIds.has(operation.operationId) ||
+      !JOB_DEFINITIONS.some((job) => job.id === operation.jobDefinitionId) ||
+      (operation.status !== "active" && operation.status !== "completed") ||
+      !Number.isSafeInteger(operation.startedMinute) ||
+      !Number.isSafeInteger(operation.dueMinute) ||
+      operation.startedMinute < 0 ||
+      operation.dueMinute <= operation.startedMinute ||
+      !Number.isSafeInteger(operation.rewardCents) ||
+      operation.rewardCents <= 0 ||
+      (operation.status === "active" && operation.settlementId !== null) ||
+      (operation.status === "completed" &&
+        (operation.settlementId !== `settlement:${operation.operationId}` ||
+          !state.appliedRequestIds.includes(operation.settlementId)))
+    )
+      return false;
+    if (operation.status === "active") activeOperations += 1;
+    operationIds.add(operation.operationId);
+  }
+  if (activeOperations > 1) return false;
+  const vehicleIds = new Set<string>();
+  for (const vehicle of personal.vehicles) {
+    const definition = VEHICLE_DEFINITIONS.find(
+      (entry) => entry.id === vehicle.definitionId,
+    );
+    if (
+      vehicleIds.has(vehicle.vehicleId) ||
+      !definition ||
+      vehicle.cargoCapacityUnits !== definition.cargoCapacityUnits ||
+      !Number.isSafeInteger(vehicle.purchasedMinute) ||
+      vehicle.purchasedMinute < 0 ||
+      vehicle.purchasedMinute > state.clockMinute
+    )
+      return false;
+    vehicleIds.add(vehicle.vehicleId);
+  }
+  return true;
 }
 
 function invalid<T = never>(

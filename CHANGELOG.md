@@ -22,6 +22,12 @@
 - Added offline return summaries, same-origin update notices with save-before-reload, periodic clock checkpoints, and clear storage error/read-only states. Future game apps remain locked until implemented.
 - Added UI/E2E coverage for profiles, saves, update flow, storage failures, deletion confirmation, keyboard access and required viewport widths.
 
+## Unreleased — M04 personal economy
+
+- Added difficulty-based starting cash, seeded rotating job offers and contact names, timed personal work with exactly-once journal settlement, transport purchases, housing choices, daily expenses and recoverable arrears.
+- Added dashboard onboarding goals and Classifieds, Contacts, Garage and Banking apps. Existing M03 saves migrate to schema 2 while preserving their cash balance.
+- Added deterministic engine, migration, UI and E2E coverage for work, expenses, transport and responsive navigation.
+
 ## Documentation baseline
 
 - Initial project starter covering the agreed vision, technical design, provisional balancing and M00–M16 work briefs.

@@ -399,6 +399,32 @@ h2 {
 .settings-panel {
   max-width: 850px;
 }
+.job-list,
+.contact-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+.job-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.job-card button {
+  margin-top: auto;
+}
+.job-card p {
+  line-height: 1.5;
+}
+.money-value {
+  color: var(--turquoise);
+  font:
+    700 1.6rem "Courier New",
+    monospace;
+}
+.job-list + .empty-state {
+  margin-top: 1rem;
+}
 .settings-actions {
   display: flex;
   flex-wrap: wrap;
@@ -474,6 +500,10 @@ h2 {
     grid-column: auto;
   }
   .dashboard-columns {
+    grid-template-columns: 1fr;
+  }
+  .job-list,
+  .contact-list {
     grid-template-columns: 1fr;
   }
   .workspace-main {

@@ -103,7 +103,7 @@ describe("local save envelope and profile storage", () => {
     expect(migrated).toMatchObject({
       ok: true,
       migrated: true,
-      value: { schemaVersion: 1, contentVersion: "1", buildId: "pre-m00" },
+      value: { schemaVersion: 2, contentVersion: "2", buildId: "pre-m00" },
     });
     expect(
       decodeSave(JSON.stringify({ ...source, schemaVersion: 99 })),
@@ -118,6 +118,41 @@ describe("local save envelope and profile storage", () => {
       ),
     ).toMatchObject({ ok: false });
     expect(decodeSave("{}", 1)).toMatchObject({ ok: false });
+  });
+
+  it("migrates an M03 v1 save into M04 personal systems without changing cash", () => {
+    const source = envelope("legacy-profile", 3);
+    const oldState = JSON.parse(JSON.stringify(source.gameState)) as Record<
+      string,
+      unknown
+    >;
+    oldState.stateVersion = 1;
+    delete oldState.personal;
+    oldState.scheduledTasks = [];
+    const oldAccounts = oldState.accounts as Record<string, unknown>;
+    delete oldAccounts["account.player.arrears"];
+    delete oldAccounts["account.expense.rent"];
+    delete oldAccounts["account.expense.living"];
+    delete oldAccounts["account.asset.vehicles"];
+    const legacy = {
+      ...source,
+      schemaVersion: 1,
+      contentVersion: "1",
+      gameState: oldState,
+    };
+
+    const migrated = decodeSave(JSON.stringify(legacy));
+    expect(migrated).toMatchObject({ ok: true, migrated: true });
+    if (!migrated.ok) return;
+    expect(migrated.value.schemaVersion).toBe(2);
+    expect(
+      migrated.value.gameState.accounts["account.player.cash"]?.balanceCents,
+    ).toBe(source.gameState.accounts["account.player.cash"]?.balanceCents);
+    expect(migrated.value.gameState.personal.playerName).toBe("Test Profile");
+    expect(
+      migrated.value.gameState.personal.contacts.map((contact) => contact.id),
+    ).toEqual(["contact.eddie-mechanic"]);
+    expect(migrated.value.gameState.scheduledTasks).toHaveLength(3);
   });
 
   it("commits new slots, verifies writes, checks revisions and retains backups", async () => {

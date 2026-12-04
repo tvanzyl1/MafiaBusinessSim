@@ -6,9 +6,10 @@ import {
   selectProfile,
   importProfile,
 } from "../application/profileManager";
-import { reconcileAndCommit } from "../application/profiles";
+import { dispatchAndCommit, reconcileAndCommit } from "../application/profiles";
 import { LocalStoragePort, WebLocksCoordinator } from "../persistence/storage";
 import type { SaveEnvelope } from "../persistence/save";
+import type { Command } from "../engine";
 
 type ProfileRow = ReturnType<typeof getProfiles>[number];
 type OfflineSummary = {
@@ -30,6 +31,7 @@ type AppState = {
     difficulty: SaveEnvelope["difficulty"],
   ) => Promise<void>;
   selectLocalProfile: (profileId: string) => Promise<void>;
+  issueCommand: (command: Command) => Promise<void>;
   checkpoint: (force?: boolean) => Promise<void>;
   deleteActiveProfile: () => Promise<void>;
   logout: () => void;
@@ -131,6 +133,32 @@ export const useAppStore = create<AppState>((set, get) => ({
           : {}),
       });
       throw error;
+    } finally {
+      set({ loading: false });
+    }
+  },
+
+  async issueCommand(command) {
+    const envelope = get().activeProfile;
+    if (!envelope || get().readOnly) return;
+    set({ loading: true, error: null });
+    try {
+      const { storage, writer } = adapters();
+      const result = await dispatchAndCommit({
+        storage,
+        writer,
+        envelope,
+        command,
+        observedWallMs: Date.now(),
+      });
+      set({
+        activeProfile: result.envelope,
+        profiles: getProfiles(storage),
+        error: result.commandError ?? null,
+        readOnly: false,
+      });
+    } catch (error) {
+      set({ error: message(error), readOnly: true });
     } finally {
       set({ loading: false });
     }

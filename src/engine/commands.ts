@@ -6,6 +6,11 @@ import type {
   ScheduleCreditCommand,
   TransferCommand,
 } from "./types";
+import {
+  refreshJobOffers,
+  settleDailyExpenseTask,
+  settleOperationTask,
+} from "./personal";
 
 type MutationResult = Result<GameState>;
 
@@ -119,70 +124,89 @@ export function advanceTime(
       "INVALID_TIME",
       "Target time must be an integer minute at or after the current clock.",
     );
-  const due = state.scheduledTasks
-    .filter((task) => task.dueMinute <= targetMinute)
-    .slice()
-    .sort(
-      (a, b) =>
-        a.dueMinute - b.dueMinute ||
-        a.phase - b.phase ||
-        compareIds(a.id, b.id),
-    );
-
   let draft = state;
-  for (const task of due) {
-    if (
-      task.kind !== "credit" ||
-      !Number.isSafeInteger(task.amountCents) ||
-      task.amountCents <= 0 ||
-      !draft.accounts[task.accountId]
-    ) {
+  let settledCount = 0;
+  while (true) {
+    const task = draft.scheduledTasks
+      .filter((entry) => entry.dueMinute <= targetMinute)
+      .slice()
+      .sort(
+        (a, b) =>
+          a.dueMinute - b.dueMinute ||
+          a.phase - b.phase ||
+          compareIds(a.id, b.id),
+      )[0];
+    if (!task) break;
+    settledCount += 1;
+    if (settledCount > 10_000)
       return fail(
         state,
-        "INVALID_TASK",
-        `Scheduled task ${task.id} is invalid.`,
+        "INVALID_TIME",
+        "Advance exceeds the bounded scheduled-work limit.",
       );
-    }
-    const target = draft.accounts[task.accountId];
-    const external = draft.accounts["account.external.world"];
-    if (
-      !target ||
-      !external ||
-      !Number.isSafeInteger(target.balanceCents + task.amountCents) ||
-      !Number.isSafeInteger(external.balanceCents - task.amountCents)
-    ) {
-      return fail(
-        state,
-        "OVERFLOW",
-        `Scheduled task ${task.id} would overflow an account balance.`,
-      );
-    }
-    const tx: JournalTransaction = {
-      id: id("journal", draft.nextId),
-      minute: task.dueMinute,
-      cause: "scheduled_credit",
-      requestId: task.id,
-      postings: [
-        { accountId: external.id, deltaCents: -task.amountCents },
-        { accountId: target.id, deltaCents: task.amountCents },
-      ],
+    draft = {
+      ...draft,
+      scheduledTasks: draft.scheduledTasks.filter(
+        (entry) => entry.id !== task.id,
+      ),
     };
-    const committed = commit(draft, tx, []);
-    if (!committed.ok)
-      return fail(state, committed.error.code, committed.error.message);
-    draft = committed.value;
+    if (task.kind === "credit") {
+      if (
+        !Number.isSafeInteger(task.amountCents) ||
+        task.amountCents <= 0 ||
+        !draft.accounts[task.accountId]
+      )
+        return fail(
+          state,
+          "INVALID_TASK",
+          `Scheduled task ${task.id} is invalid.`,
+        );
+      const target = draft.accounts[task.accountId];
+      const external = draft.accounts["account.external.world"];
+      if (
+        !target ||
+        !external ||
+        !Number.isSafeInteger(target.balanceCents + task.amountCents) ||
+        !Number.isSafeInteger(external.balanceCents - task.amountCents)
+      )
+        return fail(
+          state,
+          "OVERFLOW",
+          `Scheduled task ${task.id} would overflow an account balance.`,
+        );
+      const tx: JournalTransaction = {
+        id: id("journal", draft.nextId),
+        minute: task.dueMinute,
+        cause: "scheduled_credit",
+        requestId: task.id,
+        postings: [
+          { accountId: external.id, deltaCents: -task.amountCents },
+          { accountId: target.id, deltaCents: task.amountCents },
+        ],
+      };
+      const committed = commit(draft, tx, []);
+      if (!committed.ok)
+        return fail(state, committed.error.code, committed.error.message);
+      draft = committed.value;
+      continue;
+    }
+    const processed =
+      task.kind === "operation_completion"
+        ? settleOperationTask(draft, task)
+        : task.kind === "daily_expense"
+          ? settleDailyExpenseTask(draft, task)
+          : refreshJobOffers(draft, task);
+    if (!processed.ok)
+      return fail(state, processed.error.code, processed.error.message);
+    draft = processed.value;
   }
-
-  const dueIds = new Set(due.map((task) => task.id));
   return {
     ok: true,
     value: {
       ...draft,
       revision: state.revision + 1,
       clockMinute: targetMinute,
-      scheduledTasks: draft.scheduledTasks.filter(
-        (task) => !dueIds.has(task.id),
-      ),
+      scheduledTasks: draft.scheduledTasks,
     },
   };
 }

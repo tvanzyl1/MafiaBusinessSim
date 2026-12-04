@@ -1,14 +1,15 @@
 import type { Difficulty, ClockState } from "../application/clock";
 import { validateState } from "../engine";
 import type { GameState } from "../engine";
+import { initializePersonalState } from "../engine/personal";
 
 export const SAVE_FORMAT = "neon-syndicate-save";
-export const CURRENT_SCHEMA_VERSION = 1;
+export const CURRENT_SCHEMA_VERSION = 2;
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 
 export type SaveEnvelope = {
   format: typeof SAVE_FORMAT;
-  schemaVersion: 1;
+  schemaVersion: 2;
   contentVersion: string;
   gameVersion: string;
   buildId: string;
@@ -164,15 +165,90 @@ function migrateEnvelope(record: Record<string, unknown>): DecodeResult {
         typeof record.contentVersion === "string" ? record.contentVersion : "1",
       buildId: typeof record.buildId === "string" ? record.buildId : "pre-m00",
     };
-    return {
-      ok: true,
-      value: migrated as unknown as SaveEnvelope,
-      migrated: true,
-    };
+    return migrateV1ToV2(migrated);
   }
+  if (record.schemaVersion === 1 && record.format === SAVE_FORMAT)
+    return migrateV1ToV2(record);
   return {
     ok: false,
     error: "Save schema is newer or has no supported migration.",
+  };
+}
+
+function migrateV1ToV2(record: Record<string, unknown>): DecodeResult {
+  if (!isRecord(record.gameState))
+    return { ok: false, error: "Save game state is missing." };
+  const legacy = record.gameState;
+  if (legacy.stateVersion !== 1 && legacy.stateVersion !== 2)
+    return { ok: false, error: "Game state has no supported migration." };
+  if (!isRecord(legacy.accounts) || !isRecord(legacy.rng))
+    return { ok: false, error: "Legacy game accounts or RNG are invalid." };
+
+  const accounts = { ...legacy.accounts };
+  for (const [id, balanceCents] of [
+    ["account.player.arrears", 0],
+    ["account.expense.rent", 0],
+    ["account.expense.living", 0],
+    ["account.asset.vehicles", 0],
+  ] as const) {
+    if (!(id in accounts)) accounts[id] = { id, currency: "USD", balanceCents };
+  }
+
+  let personal = legacy.personal;
+  let rng = legacy.rng;
+  let nextId = legacy.nextId;
+  let scheduledTasks = legacy.scheduledTasks;
+  if (!personal) {
+    if (
+      typeof legacy.clockMinute !== "number" ||
+      !Number.isSafeInteger(legacy.clockMinute) ||
+      typeof legacy.playerId !== "string" ||
+      typeof record.profileName !== "string" ||
+      typeof nextId !== "number" ||
+      !Number.isSafeInteger(nextId) ||
+      !Array.isArray(scheduledTasks)
+    )
+      return {
+        ok: false,
+        error: "Legacy game state cannot initialize personal systems.",
+      };
+    const initialized = initializePersonalState({
+      playerName: record.profileName,
+      difficulty: isDifficulty(record.difficulty)
+        ? record.difficulty
+        : "standard",
+      clockMinute: legacy.clockMinute,
+      rng: rng as GameState["rng"],
+      nextId,
+    });
+    personal = initialized.personal;
+    rng = initialized.rng;
+    nextId = initialized.nextId;
+    scheduledTasks = [
+      ...(scheduledTasks as unknown[]),
+      ...initialized.scheduledTasks,
+    ];
+  }
+
+  const gameState = {
+    ...legacy,
+    stateVersion: 2,
+    accounts,
+    rng,
+    nextId,
+    scheduledTasks,
+    personal,
+  };
+  const migrated: Record<string, unknown> = {
+    ...record,
+    schemaVersion: 2,
+    contentVersion: "2",
+    gameState,
+  };
+  return {
+    ok: true,
+    value: migrated as unknown as SaveEnvelope,
+    migrated: true,
   };
 }
 

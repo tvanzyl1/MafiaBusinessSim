@@ -113,6 +113,73 @@ test("rejects invalid imports and exposes save failures as a read-only profile",
   await expect(page.getByRole("alert")).toContainText(/quota exceeded/i);
 });
 
+test("starts a timed job, settles payment once and keeps it settled after reload", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2026-12-04T12:00:00Z") });
+  await page.goto("/");
+  await page.getByLabel("Profile name").fill("Job Runner");
+  await page.getByRole("button", { name: "Create local profile" }).click();
+  await page.getByRole("button", { name: "Classifieds" }).click();
+  await page.getByRole("button", { name: "Start fallback job" }).click();
+  const countdown = page.getByText(
+    "Wash vehicles: 15 game minutes remaining. Payment is recorded at completion.",
+  );
+  await expect(countdown).toBeVisible();
+
+  await page.clock.fastForward(75_000);
+  await expect(countdown).toHaveCount(0);
+  const saved = await page.evaluate(() =>
+    JSON.parse(
+      Object.entries(localStorage).find(([key]) =>
+        key.startsWith("neon-syndicate:slot:"),
+      )![1],
+    ),
+  );
+  expect(
+    saved.gameState.journal.filter(
+      (entry: { cause: string }) => entry.cause === "job_payment",
+    ),
+  ).toHaveLength(1);
+  expect(saved.gameState.accounts["account.player.cash"].balanceCents).toBe(
+    27_500,
+  );
+
+  await page.reload();
+  await page.getByRole("button", { name: "Select" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Welcome back, Job Runner" }),
+  ).toBeVisible();
+  const afterReload = await page.evaluate(() =>
+    JSON.parse(
+      Object.entries(localStorage).find(([key]) =>
+        key.startsWith("neon-syndicate:slot:"),
+      )![1],
+    ),
+  );
+  expect(
+    afterReload.gameState.journal.filter(
+      (entry: { cause: string }) => entry.cause === "job_payment",
+    ),
+  ).toHaveLength(1);
+  expect(
+    afterReload.gameState.accounts["account.player.cash"].balanceCents,
+  ).toBe(27_500);
+});
+
+test("purchases a bicycle and shows the new transport in the garage", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Profile name").fill("Courier");
+  await page.getByRole("button", { name: "Create local profile" }).click();
+  await page.getByRole("button", { name: "Garage" }).click();
+  await page.getByRole("button", { name: "Purchase Bicycle" }).click();
+  await expect(page.getByText("Owned · purchased Day 1")).toBeVisible();
+  await page.getByRole("button", { name: "Banking" }).click();
+  await expect(page.getByText("$100.00 USD")).toBeVisible();
+});
+
 test("shows same-origin updates and saves before the reload", async ({
   page,
 }) => {

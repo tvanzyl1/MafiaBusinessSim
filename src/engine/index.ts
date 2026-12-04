@@ -4,15 +4,17 @@ export { validateState } from "./validate";
 export type * from "./types";
 
 import { advanceTime, scheduleCredit, transfer } from "./commands";
+import { executePersonalCommand } from "./personal";
 import { validateState } from "./validate";
 import type {
   GameState,
   Result,
   ScheduleCreditCommand,
   TransferCommand,
+  PersonalCommand,
 } from "./types";
 
-export type Command = TransferCommand | ScheduleCreditCommand;
+export type Command = TransferCommand | ScheduleCreditCommand | PersonalCommand;
 
 export function execute(state: GameState, command: Command): Result<GameState> {
   const current = validateState(state);
@@ -20,7 +22,9 @@ export function execute(state: GameState, command: Command): Result<GameState> {
   const result =
     command.type === "transfer"
       ? transfer(state, command)
-      : scheduleCredit(state, command);
+      : command.type === "scheduleCredit"
+        ? scheduleCredit(state, command)
+        : executePersonalCommand(state, command);
   if (!result.ok) return result;
   const valid = validateState(result.value);
   return valid.ok ? result : { ok: false, error: valid.error };

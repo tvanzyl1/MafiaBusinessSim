@@ -6,7 +6,7 @@ export default defineConfig({
   define: {
     __APP_VERSION__: '"0.1.0"',
     __BUILD_ID__: '"test-build"',
-    __SCHEMA_VERSION__: "1",
+    __SCHEMA_VERSION__: "2",
   },
   test: {
     projects: [

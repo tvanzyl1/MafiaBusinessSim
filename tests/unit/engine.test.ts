@@ -158,13 +158,25 @@ describe("M01 deterministic engine", () => {
     }
     const result = advance(state, 10);
     if (!result.ok) throw new Error(result.error.message);
+    const expectedRequestIds = state.scheduledTasks
+      .filter((task) => task.kind === "credit" && task.dueMinute <= 10)
+      .sort(
+        (a, b) =>
+          a.dueMinute - b.dueMinute ||
+          a.phase - b.phase ||
+          (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+      )
+      .map((task) => task.id);
     expect(
       result.value.journal.slice(1).map((transaction) => transaction.minute),
     ).toEqual([5, 10, 10]);
     expect(
       result.value.journal.slice(1).map((transaction) => transaction.requestId),
-    ).toEqual(["task-000004", "task-000003", "task-000002"]);
-    expect(result.value.scheduledTasks).toHaveLength(0);
+    ).toEqual(expectedRequestIds);
+    expect(result.value.scheduledTasks).toHaveLength(3);
+    expect(
+      result.value.scheduledTasks.every((task) => task.dueMinute > 10),
+    ).toBe(true);
   });
 
   it("leaves state unchanged when scheduled settlement overflows (SIM-013, SIM-021)", () => {

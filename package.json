@@ -20,7 +20,7 @@
     "test:integration": "vitest run --project integration",
     "test:simulation": "vitest run --project simulation",
     "test:deployment": "node scripts/check-build.js",
-    "test:e2e": "playwright test",
+    "test:e2e": "node scripts/run-e2e.js",
     "validate": "npm run lint && npm run format:check && npm run typecheck && npm test && npm run test:integration && npm run test:simulation && npm run build && npm run test:deployment && npm run test:e2e"
   },
   "dependencies": {

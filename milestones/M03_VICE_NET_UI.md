@@ -1,6 +1,6 @@
 # M03 — Retro operating system and profiles
 
-Status: implemented and validated 2026-12-04; awaiting owner acceptance. Prerequisite: M02 accepted by owner.
+Status: accepted by owner 2026-12-04. Prerequisite: M02 accepted by owner.
 
 ## Read first
 
@@ -22,4 +22,4 @@ Do not build business, property or crew screens beyond clearly locked navigation
 
 ## Handoff
 
-Update DEVELOPMENT_STATUS.md and CHANGELOG.md, record material decisions and any unverified items. Report files changed, commands/results, acceptance checklist, known defects and next action. Owner acceptance is pending; do not start M04 until accepted.
+Owner accepted M03 on 2026-12-04 and authorized progression to M04.

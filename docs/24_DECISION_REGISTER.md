@@ -29,29 +29,30 @@ Status definitions: CONFIRMED = user expressly selected/required; PROPOSED = des
 
 ## Proposed implementation defaults
 
-| ID  | Decision / uncertainty                                                                                                                                            |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P01 | Working names Neon Syndicate: 1986, San Palmera, VICE-NET; original fictional setting.                                                                            |
-| P02 | TypeScript/React/Vite/Zustand, Vitest/RTL/fast-check/Playwright, npm CI; verify compatible versions at M00.                                                       |
-| P03 | 5 min real = 1 game hour; cyclical calendar + cumulative day; cap values and starting cash per 23.                                                                |
-| P04 | Casual/Standard critical offline deferral, Ruthless deadline, Hardcore auto outcomes/permadeath possible; Hardcore locked.                                        |
-| P05 | Joining rank ladder to possible leadership; founding criteria; exact succession rules require review before implementation.                                       |
-| P06 | Three markets, finite demand allocation, double-entry ledger, integer cents, working capital and arrears.                                                         |
-| P07 | 12 districts, proposed geography and early three accessible, 20–30 initial properties; full targets aspirational.                                                 |
-| P08 | Fixed parcels and occupancy units, preserve leases on sale, one unit per building MVP.                                                                            |
-| P09 | Branching campaign routes including legitimate/faction careers; no forced crime or irreversible failure in standard.                                              |
-| P10 | Seeded deterministic engine, command atomicity, scheduler phase order, stable tie-breaks; exact algorithm version documented M01.                                 |
-| P11 | Local multiple slots, backups, migrations, writer coordination; import resets wall anchor (no elapsed since export); save quota recovery.                         |
-| P12 | Vite content hashes and version manifest; no initial service worker; explicit update/save/reload.                                                                 |
-| P13 | Single player, no real authentication, no monetisation, backend, external AI or telemetry.                                                                        |
-| P14 | All prices, job rewards, duration/risk formulas, thresholds, difficulty modifiers and names provisional.                                                          |
-| P15 | M00–M16 sequential scope; first playable M06, full rival AI M10; owner acceptance gates.                                                                          |
-| P16 | Basic employee roles, budgeted manager policies, abstract police investigations, imperfect intelligence.                                                          |
-| P17 | Active/offline gap detection, checkpoint cadence, proposed import limits, coverage goals, browser writer fallback: new engineering defaults, validate in M02/M15. |
-| P18 | No real-time manual fast forward or pause in initial UI; virtual clock dev/test only; no anti-cheat.                                                              |
-| P19 | M06 first businesses trading stall/laundromat/pawn; property prices separate from fit-out; earlier examples superseded as illustrative only.                      |
-| P20 | M02 writer coordination uses exclusive Web Locks; browsers without Web Locks are read-only for saves. No localStorage lease fallback is claimed.                  |
-| P21 | M03 bootstrap profile uses seed 1986 and zero starting cash; both are provisional and must be revisited with M04 onboarding/economy.                              |
+| ID  | Decision / uncertainty                                                                                                                                                                                                                        |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P01 | Working names Neon Syndicate: 1986, San Palmera, VICE-NET; original fictional setting.                                                                                                                                                        |
+| P02 | TypeScript/React/Vite/Zustand, Vitest/RTL/fast-check/Playwright, npm CI; verify compatible versions at M00.                                                                                                                                   |
+| P03 | 5 min real = 1 game hour; cyclical calendar + cumulative day; cap values and starting cash per 23.                                                                                                                                            |
+| P04 | Casual/Standard critical offline deferral, Ruthless deadline, Hardcore auto outcomes/permadeath possible; Hardcore locked.                                                                                                                    |
+| P05 | Joining rank ladder to possible leadership; founding criteria; exact succession rules require review before implementation.                                                                                                                   |
+| P06 | Three markets, finite demand allocation, double-entry ledger, integer cents, working capital and arrears.                                                                                                                                     |
+| P07 | 12 districts, proposed geography and early three accessible, 20–30 initial properties; full targets aspirational.                                                                                                                             |
+| P08 | Fixed parcels and occupancy units, preserve leases on sale, one unit per building MVP.                                                                                                                                                        |
+| P09 | Branching campaign routes including legitimate/faction careers; no forced crime or irreversible failure in standard.                                                                                                                          |
+| P10 | Seeded deterministic engine, command atomicity, scheduler phase order, stable tie-breaks; exact algorithm version documented M01.                                                                                                             |
+| P11 | Local multiple slots, backups, migrations, writer coordination; import resets wall anchor (no elapsed since export); save quota recovery.                                                                                                     |
+| P12 | Vite content hashes and version manifest; no initial service worker; explicit update/save/reload.                                                                                                                                             |
+| P13 | Single player, no real authentication, no monetisation, backend, external AI or telemetry.                                                                                                                                                    |
+| P14 | All prices, job rewards, duration/risk formulas, thresholds, difficulty modifiers and names provisional.                                                                                                                                      |
+| P15 | M00–M16 sequential scope; first playable M06, full rival AI M10; owner acceptance gates.                                                                                                                                                      |
+| P16 | Basic employee roles, budgeted manager policies, abstract police investigations, imperfect intelligence.                                                                                                                                      |
+| P17 | Active/offline gap detection, checkpoint cadence, proposed import limits, coverage goals, browser writer fallback: new engineering defaults, validate in M02/M15.                                                                             |
+| P18 | No real-time manual fast forward or pause in initial UI; virtual clock dev/test only; no anti-cheat.                                                                                                                                          |
+| P19 | M06 first businesses trading stall/laundromat/pawn; property prices separate from fit-out; earlier examples superseded as illustrative only.                                                                                                  |
+| P20 | M02 writer coordination uses exclusive Web Locks; browsers without Web Locks are read-only for saves. No localStorage lease fallback is claimed.                                                                                              |
+| P21 | M03 pre-playable bootstrap used seed 1986 and zero starting cash; M04 preserves that legacy balance while new starts use P22.                                                                                                                 |
+| P22 | Provisional M04 starts: cash follows docs/23 by difficulty; Southside apartment rent $40/day + $10/day living costs; motel $25/day + $10/day. Job and vehicle values follow docs/03 and docs/08. Review in M15; legacy saves retain balances. |
 
 ## Deferred
 

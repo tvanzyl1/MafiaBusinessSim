@@ -1,6 +1,6 @@
 # M04 — First jobs, contacts and transport
 
-Status: not started. Prerequisite: M03 accepted by owner.
+Status: implementation complete and validated; owner acceptance pending. Prerequisite: M03 accepted by owner.
 
 ## Read first
 
@@ -22,4 +22,6 @@ No full campaign, business ownership or faction membership.
 
 ## Handoff
 
-Update DEVELOPMENT_STATUS.md and CHANGELOG.md, record material decisions and any unverified items. Report files changed, commands/results, acceptance checklist, known defects and next action. Stop and request owner acceptance; do not start the next milestone. Next: M05, only after owner acceptance.
+Delivered: difficulty-based starting cash; seeded rotating job offers and minor contact names; timed work and exactly-once ledger settlement; vehicle purchases and transport requirements; housing, expenses and recoverable arrears; onboarding goals; Classifieds, Contacts, Garage and Banking apps; schema 1→2 migration that preserves M03 cash.
+
+Validation recorded in DEVELOPMENT_STATUS.md. The E2E runner hang was resolved by moving Vite preview lifecycle management to `scripts/run-e2e.js`; Playwright no longer manages the Windows preview process. `npm run validate` now exits 0 with all eight E2E cases passing. Physical browser/device smoke was not performed. Stop here for owner acceptance; do not start M05 until acceptance and instruction.

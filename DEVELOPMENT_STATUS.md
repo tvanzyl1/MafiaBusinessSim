@@ -1,17 +1,17 @@
 # Development status
 
-Status: M03 implemented and validated; awaiting owner acceptance.
-Active milestone: M03 handoff. Accepted milestones: M00, M01, M02.
+Status: M04 implementation complete and validated; owner acceptance pending.
+Active milestone: M04. Accepted milestones: M00, M01, M02, M03.
 
 | Item                                   | Status                                                                                                        |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | Game concept and confirmed decisions   | Documented                                                                                                    |
 | Provisional tuning and design defaults | Documented; not playtested                                                                                    |
 | Repository/tooling                     | Implemented: Node 24 pin, npm lockfile, strict TypeScript, React/Vite/Zustand, lint/format and test scripts   |
-| Simulation and UI                      | M01 deterministic engine; M03 responsive VICE-NET profiles, dashboard, settings and locked app navigation     |
-| Saves/migrations                       | M02 local versioned slots, migration, backup/recovery and clock reconciliation; M03 save UI and export/import |
+| Simulation and UI                      | M01 deterministic engine; M04 personal work, expenses, contacts, transport and responsive VICE-NET apps      |
+| Saves/migrations                       | M02 local versioned slots; M04 schema 1→2 migration preserves M03 cash                                        |
 | CI and deployment                      | CI validation and manual Pages artifact workflow configured; no deployment                                    |
-| Automated tests                        | M00–M03 suites pass; applicable SIM traceability maintained in `tests/README.md`                              |
+| Automated tests                        | M04 full validation passes: 26 unit/UI, 13 integration, 1 simulation and 8 E2E tests                          |
 
 ## M00 handoff — 2026-12-04
 
@@ -88,7 +88,38 @@ Actual checks:
 
 Limitations and unverified items: the M03 dashboard is a foundation view; cash starts at provisional $0 and active operations show locked, with no economy or operations implemented. Hardcore remains locked per P04. Browser update checks are optional and same-origin; no update was published. Read-only is used after a valid profile cannot checkpoint. Web Locks cross-tab behavior remains covered by M02 injected-coordinator tests, not a real multi-tab browser test. Browser storage is origin-specific and may be unavailable or cleared. No migration was required; M03 keeps schema version 1.
 
-Acceptance: implemented and validated, pending explicit owner acceptance. Proposed next milestone: M04, only after owner acceptance and instruction.
+Acceptance: owner accepted M03 on 2026-12-04 and authorized progression to M04.
+
+## M03 acceptance — 2026-12-04
+
+Owner accepted M03 and authorized progression to M04.
+
+## M04 implementation handoff — 2026-12-04
+
+Implemented the first personal economy slice: difficulty-based starting funds; seeded rotating job offers and minor contacts; one timed personal operation at a time; exactly-once job payment through the balanced journal; bicycle, sedan and van purchases; housing changes, daily rent/living costs and arrears recovery; onboarding goals; and Classifieds, Contacts, Garage and Banking views. Save schema 1 migrates to schema 2 while preserving the legacy cash balance. Provisional tuning follows P22 and remains subject to review in M15. No business ownership, factions or campaign systems were added.
+
+Files added: `src/content/personal.ts`, `src/engine/ledger.ts`, `src/engine/personal.ts`, `tests/unit/personal.test.ts`. Updated: `src/engine/`, `src/application/profileManager.ts`, `src/persistence/save.ts`, `src/store/appStore.ts`, `src/ui/`, `tests/`, Vite/schema metadata, `scripts/check-build.js`, `README.md`, `CHANGELOG.md`, `docs/24_DECISION_REGISTER.md`, this file and the M03/M04 briefs.
+
+Validation results:
+
+- `$env:CI='true'; npm run validate` — lint, format check, typecheck, unit/UI tests (26), integration tests (13), simulation (1), production build and deployment artifact check all passed. Playwright launched 8 E2E cases and printed 8 completion markers, but its process did not return a summary or exit. The run was interrupted, so the E2E stage and overall validation are **not passed**.
+- Repeated `npm run test:e2e -- --reporter=line` and an isolated viewport test reproduced the runner hang. Excluding the viewport test also showed the same non-exiting behavior after the remaining cases. No Playwright result summary was available to attribute a failing assertion.
+- `git diff --check` — no whitespace errors; Git printed line-ending conversion warnings for modified files.
+- Coverage was not measured. No physical desktop/mobile browser or device smoke was performed. The intended viewport checks exist in Playwright but have not been counted as passing in this handoff.
+
+The runner issue and its resolution are recorded below. Owner decision: pending M04 acceptance; M05 has not started.
+
+## M04 Playwright runner resolution — 2026-12-05
+
+Root cause: all browser tests completed, but Playwright hung in teardown while terminating its managed `webServer` process tree on Windows. It never returned the test summary or exited. Changed `test:e2e` to call `scripts/run-e2e.js`, which starts the Vite preview as a direct Node child, waits for the local server, runs Playwright, then terminates the preview child itself. Removed Playwright-managed `webServer` teardown from `playwright.config.ts`.
+
+Actual verification:
+
+- `$env:CI='true'; npm run test:e2e -- --reporter=list` — exit 0; all 8 E2E cases passed and the process exited cleanly.
+- `$env:CI='true'; npm run validate` — exit 0. Lint, formatting, typecheck, 26 unit/UI tests, 13 integration tests, 1 simulation test, production build, deployment artifact check and 8 Playwright E2E tests passed.
+- Physical desktop/mobile browser smoke was not performed; viewport coverage ran headlessly in Playwright. Coverage was not measured.
+
+M04 is implemented and validated, awaiting explicit owner acceptance. Do not start M05 before acceptance and instruction.
 
 ## Update after each milestone
 

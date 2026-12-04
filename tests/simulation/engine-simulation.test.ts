@@ -7,7 +7,7 @@ import {
 } from "../../src/engine";
 
 describe("headless engine smoke simulation", () => {
-  it("settles ordered scheduled credits over a bounded 30-day run", () => {
+  it("settles ordered scheduled credits and personal costs over a bounded 30-day run", () => {
     const created = createInitialState({ seed: 30, startingCashCents: 10_000 });
     if (!created.ok) throw new Error(created.error.message);
     let state = created.value;
@@ -27,8 +27,9 @@ describe("headless engine smoke simulation", () => {
       expect(validateState(state).ok).toBe(true);
     }
     expect(state.clockMinute).toBe(43_200);
-    expect(state.accounts["account.player.cash"]?.balanceCents).toBe(13_000);
-    expect(state.scheduledTasks).toHaveLength(0);
-    expect(state.journal).toHaveLength(31);
+    expect(state.accounts["account.player.cash"]?.balanceCents).toBe(0);
+    expect(state.personal.arrearsCents).toBe(137_000);
+    expect(state.scheduledTasks).toHaveLength(3);
+    expect(state.journal).toHaveLength(91);
   });
 });
