@@ -22,7 +22,16 @@ export type JournalTransaction = {
     | "vehicle_purchase"
     | "daily_expense"
     | "expense_arrear"
-    | "arrears_payment";
+    | "arrears_payment"
+    | "property_purchase"
+    | "property_sale"
+    | "property_lease_deposit"
+    | "property_rent"
+    | "property_rent_arrear"
+    | "property_arrears_payment"
+    | "property_deposit_refund"
+    | "property_deposit_offset"
+    | "property_rent_income";
   requestId: string;
   postings: Posting[];
 };
@@ -59,8 +68,20 @@ export type OfferRefreshTask = {
   kind: "offer_refresh";
 };
 
+export type PropertyRentTask = {
+  id: string;
+  dueMinute: number;
+  phase: number;
+  kind: "property_rent";
+  leaseId: string;
+};
+
 export type ScheduledTask =
-  CreditTask | OperationCompletionTask | DailyExpenseTask | OfferRefreshTask;
+  | CreditTask
+  | OperationCompletionTask
+  | DailyExpenseTask
+  | OfferRefreshTask
+  | PropertyRentTask;
 
 export type ContactInstance = {
   id: string;
@@ -104,8 +125,37 @@ export type PersonalState = {
   nextOfferRefreshMinute: number;
 };
 
+export type PropertyState = {
+  propertyId: string;
+  ownerId: string;
+  forSale: boolean;
+  forLease: boolean;
+  bookValueCents: number;
+};
+
+export type PropertyLease = {
+  leaseId: string;
+  propertyId: string;
+  landlordId: string;
+  tenantId: string;
+  tenantName: string;
+  dailyRentCents: number;
+  startedMinute: number;
+  endsAtMinute: number;
+  nextRentMinute: number;
+  depositHeldCents: number;
+  arrearsCents: number;
+  status: "active" | "ended";
+};
+
+export type RealEstateState = {
+  properties: PropertyState[];
+  leases: PropertyLease[];
+  arrearsCents: number;
+};
+
 export type GameState = {
-  stateVersion: 2;
+  stateVersion: 3;
   revision: number;
   clockMinute: number;
   playerId: string;
@@ -116,6 +166,7 @@ export type GameState = {
   appliedRequestIds: string[];
   scheduledTasks: ScheduledTask[];
   personal: PersonalState;
+  realEstate: RealEstateState;
 };
 
 export type DomainErrorCode =
@@ -131,7 +182,9 @@ export type DomainErrorCode =
   | "INVALID_JOB"
   | "ACTIVE_OPERATION"
   | "INVALID_VEHICLE"
-  | "INVALID_HOUSING";
+  | "INVALID_HOUSING"
+  | "INVALID_PROPERTY"
+  | "INVALID_LEASE";
 
 export type DomainError = { code: DomainErrorCode; message: string };
 export type Result<T> =
@@ -177,6 +230,36 @@ export type PayArrearsCommand = {
   requestId: string;
   amountCents: number;
 };
+
+export type BuyPropertyCommand = {
+  type: "buyProperty";
+  requestId: string;
+  propertyId: string;
+};
+
+export type SellPropertyCommand = {
+  type: "sellProperty";
+  requestId: string;
+  propertyId: string;
+};
+
+export type LeasePropertyCommand = {
+  type: "leaseProperty";
+  requestId: string;
+  propertyId: string;
+};
+
+export type PayPropertyArrearsCommand = {
+  type: "payPropertyArrears";
+  requestId: string;
+  amountCents: number;
+};
+
+export type PropertyCommand =
+  | BuyPropertyCommand
+  | SellPropertyCommand
+  | LeasePropertyCommand
+  | PayPropertyArrearsCommand;
 
 export type PersonalCommand =
   | StartJobCommand

@@ -2,14 +2,15 @@ import type { Difficulty, ClockState } from "../application/clock";
 import { validateState } from "../engine";
 import type { GameState } from "../engine";
 import { initializePersonalState } from "../engine/personal";
+import { initializeRealEstateState } from "../engine/realEstate";
 
 export const SAVE_FORMAT = "neon-syndicate-save";
-export const CURRENT_SCHEMA_VERSION = 2;
+export const CURRENT_SCHEMA_VERSION = 3;
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 
 export type SaveEnvelope = {
   format: typeof SAVE_FORMAT;
-  schemaVersion: 2;
+  schemaVersion: 3;
   contentVersion: string;
   gameVersion: string;
   buildId: string;
@@ -39,7 +40,7 @@ export function createEnvelope(input: {
   const envelope: SaveEnvelope = {
     format: SAVE_FORMAT,
     schemaVersion: CURRENT_SCHEMA_VERSION,
-    contentVersion: input.contentVersion ?? "1",
+    contentVersion: input.contentVersion ?? "3",
     gameVersion: __APP_VERSION__,
     buildId: __BUILD_ID__,
     profileId: input.profileId,
@@ -165,14 +166,22 @@ function migrateEnvelope(record: Record<string, unknown>): DecodeResult {
         typeof record.contentVersion === "string" ? record.contentVersion : "1",
       buildId: typeof record.buildId === "string" ? record.buildId : "pre-m00",
     };
-    return migrateV1ToV2(migrated);
+    return migrateLegacyToV3(migrated);
   }
   if (record.schemaVersion === 1 && record.format === SAVE_FORMAT)
-    return migrateV1ToV2(record);
+    return migrateLegacyToV3(record);
+  if (record.schemaVersion === 2 && record.format === SAVE_FORMAT)
+    return migrateV2ToV3(record);
   return {
     ok: false,
     error: "Save schema is newer or has no supported migration.",
   };
+}
+
+function migrateLegacyToV3(record: Record<string, unknown>): DecodeResult {
+  const personal = migrateV1ToV2(record);
+  if (!personal.ok) return personal;
+  return migrateV2ToV3(personal.value as unknown as Record<string, unknown>);
 }
 
 function migrateV1ToV2(record: Record<string, unknown>): DecodeResult {
@@ -248,6 +257,67 @@ function migrateV1ToV2(record: Record<string, unknown>): DecodeResult {
   return {
     ok: true,
     value: migrated as unknown as SaveEnvelope,
+    migrated: true,
+  };
+}
+
+function migrateV2ToV3(record: Record<string, unknown>): DecodeResult {
+  if (!isRecord(record.gameState))
+    return { ok: false, error: "Save game state is missing." };
+  const legacy = record.gameState;
+  if (
+    legacy.stateVersion !== 2 ||
+    !isRecord(legacy.accounts) ||
+    !Array.isArray(legacy.scheduledTasks) ||
+    typeof legacy.clockMinute !== "number" ||
+    !Number.isSafeInteger(legacy.clockMinute) ||
+    typeof legacy.nextId !== "number" ||
+    !Number.isSafeInteger(legacy.nextId)
+  )
+    return { ok: false, error: "M02/M04 game state cannot migrate to M05." };
+
+  const accounts = { ...legacy.accounts };
+  for (const id of [
+    "account.asset.properties",
+    "account.asset.lease_deposits",
+    "account.player.property_arrears",
+    "account.expense.property_rent",
+    "account.expense.property_sale_loss",
+  ]) {
+    if (!(id in accounts))
+      accounts[id] = { id, currency: "USD", balanceCents: 0 };
+  }
+  let initialized: ReturnType<typeof initializeRealEstateState>;
+  try {
+    initialized = initializeRealEstateState({
+      clockMinute: legacy.clockMinute,
+      nextId: legacy.nextId,
+    });
+  } catch {
+    return {
+      ok: false,
+      error: "Legacy game clock cannot initialize city leases.",
+    };
+  }
+  const gameState = {
+    ...legacy,
+    stateVersion: 3,
+    accounts,
+    nextId: initialized.nextId,
+    scheduledTasks: [
+      ...(legacy.scheduledTasks as unknown[]),
+      ...initialized.scheduledTasks,
+    ],
+    realEstate: initialized.realEstate,
+  };
+  return {
+    ok: true,
+    value: {
+      ...record,
+      schemaVersion: 3,
+      contentVersion: "3",
+      gameState,
+    } as unknown as SaveEnvelope,
     migrated: true,
   };
 }

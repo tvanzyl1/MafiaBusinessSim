@@ -180,6 +180,83 @@ test("purchases a bicycle and shows the new transport in the garage", async ({
   await expect(page.getByText("$100.00 USD")).toBeVisible();
 });
 
+test("selects a district and leases an available property from the city market", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Profile name").fill("Property Explorer");
+  await page.getByRole("button", { name: "Create local profile" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Welcome back, Property Explorer" }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "City Map" }).click();
+  await expect(
+    page.getByRole("heading", { name: "San Palmera district map" }),
+  ).toBeVisible();
+  const portDistrict = page.getByRole("button", {
+    name: "Port District Locked · 2 parcels",
+    exact: true,
+  });
+  await portDistrict.focus();
+  await page.keyboard.press("Enter");
+  await expect(portDistrict).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByText("Access opens with later city progression."),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 800 });
+  const mapDimensions = await page.evaluate(() => ({
+    pageWidth: document.documentElement.scrollWidth,
+    viewportWidth: innerWidth,
+  }));
+  expect(mapDimensions.pageWidth).toBeLessThanOrEqual(
+    mapDimensions.viewportWidth,
+  );
+  await page.getByRole("button", { name: "View district properties" }).click();
+  await page.getByLabel("Browse district").selectOption("district.southside");
+  const propertyDimensions = await page.evaluate(() => ({
+    pageWidth: document.documentElement.scrollWidth,
+    viewportWidth: innerWidth,
+  }));
+  expect(propertyDimensions.pageWidth).toBeLessThanOrEqual(
+    propertyDimensions.viewportWidth,
+  );
+  await expect(
+    page.getByRole("heading", { name: "Southside Market Stall" }),
+  ).toBeVisible();
+  await expect(
+    page
+      .locator(".property-card")
+      .filter({ hasText: "Southside Market Stall" })
+      .getByRole("button", { name: /Buy · need/ }),
+  ).toBeDisabled();
+  await page
+    .getByRole("button", { name: "Lease · $64.00 refundable deposit" })
+    .click();
+  await expect(page.getByText("Occupied by Property Explorer")).toBeVisible();
+
+  const saved = await page.evaluate(() =>
+    JSON.parse(
+      Object.entries(localStorage).find(([key]) =>
+        key.startsWith("neon-syndicate:slot:"),
+      )![1],
+    ),
+  );
+  expect(saved.gameState.realEstate.leases).toContainEqual(
+    expect.objectContaining({
+      propertyId: "property.southside-market-stall",
+      tenantName: "Property Explorer",
+      status: "active",
+      depositHeldCents: 6_400,
+    }),
+  );
+  expect(
+    saved.gameState.journal.some(
+      (entry: { cause: string }) => entry.cause === "property_lease_deposit",
+    ),
+  ).toBe(true);
+});
+
 test("shows same-origin updates and saves before the reload", async ({
   page,
 }) => {
@@ -190,7 +267,7 @@ test("shows same-origin updates and saves before the reload", async ({
       body: JSON.stringify({
         appVersion: "0.2.0",
         buildId: "next-build",
-        schemaVersion: 1,
+        schemaVersion: 3,
       }),
     }),
   );

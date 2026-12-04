@@ -5,10 +5,15 @@ import {
   JOB_DEFINITIONS,
   VEHICLE_DEFINITIONS,
 } from "../content/personal";
+import {
+  PROPERTY_DEFINITIONS,
+  PROPERTY_MARKET_OWNER_ID,
+  validateCityContent,
+} from "../content/city";
 
 export function validateState(state: GameState): Result<true> {
   if (
-    state.stateVersion !== 2 ||
+    state.stateVersion !== 3 ||
     !Number.isSafeInteger(state.revision) ||
     state.revision < 0 ||
     !Number.isSafeInteger(state.clockMinute) ||
@@ -46,6 +51,11 @@ export function validateState(state: GameState): Result<true> {
     return invalid(
       "INVALID_TASK",
       "Personal profile, offers, operations or expenses are invalid.",
+    );
+  if (!validateRealEstateState(state))
+    return invalid(
+      "INVALID_PROPERTY",
+      "Property ownership, occupancy, leases or rent balances are invalid.",
     );
 
   const balances = new Map<string, number>();
@@ -139,7 +149,14 @@ export function validateState(state: GameState): Result<true> {
         task.expense !== "rent" &&
         task.expense !== "living") ||
       (task.kind === "offer_refresh" &&
-        task.dueMinute !== state.personal.nextOfferRefreshMinute)
+        task.dueMinute !== state.personal.nextOfferRefreshMinute) ||
+      (task.kind === "property_rent" &&
+        !state.realEstate.leases.some(
+          (lease) =>
+            lease.leaseId === task.leaseId &&
+            lease.status === "active" &&
+            lease.nextRentMinute === task.dueMinute,
+        ))
     )
       return invalid("INVALID_TASK", `Scheduled task ${task.id} is invalid.`);
     taskIds.add(task.id);
@@ -160,6 +177,135 @@ export function validateState(state: GameState): Result<true> {
       "Active personal operation has no completion task.",
     );
   return { ok: true, value: true };
+}
+
+function validateRealEstateState(state: GameState): boolean {
+  const realEstate = state.realEstate;
+  if (
+    !realEstate ||
+    validateCityContent().length > 0 ||
+    realEstate.properties.length !== PROPERTY_DEFINITIONS.length ||
+    !Number.isSafeInteger(realEstate.arrearsCents) ||
+    realEstate.arrearsCents < 0
+  )
+    return false;
+
+  const expectedOwnerIds = new Set([
+    PROPERTY_MARKET_OWNER_ID,
+    ...PROPERTY_DEFINITIONS.map((definition) => definition.initialOwnerId),
+  ]);
+  const properties = new Map<string, (typeof realEstate.properties)[number]>();
+  let ownedBookValueCents = 0;
+  for (const property of realEstate.properties) {
+    const definition = PROPERTY_DEFINITIONS.find(
+      (entry) => entry.id === property.propertyId,
+    );
+    if (
+      !definition ||
+      properties.has(property.propertyId) ||
+      typeof property.ownerId !== "string" ||
+      !property.ownerId.trim() ||
+      (property.ownerId !== state.playerId &&
+        !expectedOwnerIds.has(property.ownerId)) ||
+      typeof property.forSale !== "boolean" ||
+      typeof property.forLease !== "boolean" ||
+      !Number.isSafeInteger(property.bookValueCents) ||
+      property.bookValueCents < 0 ||
+      (property.ownerId === state.playerId && property.bookValueCents <= 0) ||
+      (property.ownerId !== state.playerId && property.bookValueCents !== 0) ||
+      (property.ownerId === state.playerId &&
+        (property.forSale || property.forLease))
+    )
+      return false;
+    properties.set(property.propertyId, property);
+    if (property.ownerId === state.playerId) {
+      ownedBookValueCents += property.bookValueCents;
+      if (!Number.isSafeInteger(ownedBookValueCents)) return false;
+    }
+  }
+
+  const leaseIds = new Set<string>();
+  const activePropertyIds = new Set<string>();
+  let totalArrearsCents = 0;
+  let heldDepositCents = 0;
+  for (const lease of realEstate.leases) {
+    const definition = PROPERTY_DEFINITIONS.find(
+      (entry) => entry.id === lease.propertyId,
+    );
+    const property = properties.get(lease.propertyId);
+    const tenantDefinition = PROPERTY_DEFINITIONS.find(
+      (entry) => entry.initialTenant?.tenantId === lease.tenantId,
+    )?.initialTenant;
+    const tenantIsKnown =
+      lease.tenantId === state.playerId &&
+      lease.tenantName === state.personal.playerName
+        ? true
+        : tenantDefinition?.tenantName === lease.tenantName;
+    if (
+      leaseIds.has(lease.leaseId) ||
+      !lease.leaseId.trim() ||
+      !definition ||
+      !property ||
+      lease.landlordId !== property.ownerId ||
+      !lease.tenantId.trim() ||
+      lease.tenantId === lease.landlordId ||
+      !lease.tenantName.trim() ||
+      !tenantIsKnown ||
+      !Number.isSafeInteger(lease.dailyRentCents) ||
+      lease.dailyRentCents <= 0 ||
+      !Number.isSafeInteger(lease.startedMinute) ||
+      !Number.isSafeInteger(lease.endsAtMinute) ||
+      lease.startedMinute < 0 ||
+      lease.endsAtMinute <= lease.startedMinute ||
+      !Number.isSafeInteger(lease.nextRentMinute) ||
+      !Number.isSafeInteger(lease.depositHeldCents) ||
+      lease.depositHeldCents < 0 ||
+      !Number.isSafeInteger(lease.arrearsCents) ||
+      lease.arrearsCents < 0 ||
+      (lease.status !== "active" && lease.status !== "ended")
+    )
+      return false;
+    if (lease.status === "active") {
+      if (
+        activePropertyIds.has(lease.propertyId) ||
+        lease.nextRentMinute <= state.clockMinute ||
+        lease.nextRentMinute > lease.endsAtMinute ||
+        property.forLease
+      )
+        return false;
+      activePropertyIds.add(lease.propertyId);
+      if (
+        state.scheduledTasks.filter(
+          (task) =>
+            task.kind === "property_rent" && task.leaseId === lease.leaseId,
+        ).length !== 1
+      )
+        return false;
+      if (lease.tenantId === state.playerId) {
+        heldDepositCents += lease.depositHeldCents;
+        if (!Number.isSafeInteger(heldDepositCents)) return false;
+      }
+    } else if (lease.depositHeldCents !== 0) {
+      return false;
+    }
+    totalArrearsCents += lease.arrearsCents;
+    if (!Number.isSafeInteger(totalArrearsCents)) return false;
+    leaseIds.add(lease.leaseId);
+  }
+
+  for (const property of realEstate.properties) {
+    if (activePropertyIds.has(property.propertyId) && property.forLease)
+      return false;
+  }
+  return (
+    totalArrearsCents === realEstate.arrearsCents &&
+    state.accounts["account.player.property_arrears"]?.balanceCents ===
+      -realEstate.arrearsCents &&
+    state.accounts["account.asset.lease_deposits"]?.balanceCents ===
+      heldDepositCents &&
+    state.accounts["account.asset.properties"]?.balanceCents ===
+      ownedBookValueCents
+  );
 }
 
 function validatePersonalState(state: GameState): boolean {

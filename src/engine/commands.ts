@@ -11,6 +11,7 @@ import {
   settleDailyExpenseTask,
   settleOperationTask,
 } from "./personal";
+import { settlePropertyRentTask } from "./realEstate";
 
 type MutationResult = Result<GameState>;
 
@@ -195,7 +196,9 @@ export function advanceTime(
         ? settleOperationTask(draft, task)
         : task.kind === "daily_expense"
           ? settleDailyExpenseTask(draft, task)
-          : refreshJobOffers(draft, task);
+          : task.kind === "offer_refresh"
+            ? refreshJobOffers(draft, task)
+            : settlePropertyRentTask(draft, task);
     if (!processed.ok)
       return fail(state, processed.error.code, processed.error.message);
     draft = processed.value;

@@ -5,7 +5,8 @@ import { LocalStoragePort } from "../persistence/storage";
 import type { SaveEnvelope } from "../persistence/save";
 import { useAppStore } from "../store/appStore";
 import { FALLBACK_OFFER_ID } from "../engine/personal";
-import type { PersonalCommand } from "../engine";
+import type { Command, PersonalCommand, PropertyCommand } from "../engine";
+import { CityMap, Properties } from "./PropertyApps";
 import {
   EXPENSE_MULTIPLIER_BPS,
   CONTACT_DEFINITIONS,
@@ -26,14 +27,20 @@ type PersonalAction = PersonalCommand extends infer Command
     : never
   : never;
 
+type PropertyAction = PropertyCommand extends infer Command
+  ? Command extends { requestId: string }
+    ? Omit<Command, "requestId">
+    : never
+  : never;
+
 const apps = [
   { id: "dashboard", label: "Dashboard", icon: "▦", available: true },
   { id: "classifieds", label: "Classifieds", icon: "▤", available: true },
   { id: "contacts", label: "Contacts", icon: "♧", available: true },
   { id: "banking", label: "Banking", icon: "$", available: true },
-  { id: "city-map", label: "City Map", icon: "⌖" },
+  { id: "city-map", label: "City Map", icon: "⌖", available: true },
   { id: "messages", label: "Messages", icon: "✉" },
-  { id: "properties", label: "Properties", icon: "⌂" },
+  { id: "properties", label: "Properties", icon: "⌂", available: true },
   { id: "garage", label: "Garage", icon: "▱", available: true },
   { id: "businesses", label: "Businesses", icon: "▥" },
   { id: "operations", label: "Operations", icon: "◷" },
@@ -80,6 +87,8 @@ export function App() {
   const [update, setUpdate] = useState<UpdateManifest | null>(null);
   const [updateError, setUpdateError] = useState(false);
   const [exportNotice, setExportNotice] = useState("");
+  const [selectedDistrictId, setSelectedDistrictId] =
+    useState("district.southside");
 
   useEffect(() => {
     refreshProfiles();
@@ -173,12 +182,12 @@ export function App() {
     }
   }
 
-  function issuePersonal(command: PersonalAction) {
+  function issuePersonal(command: PersonalAction | PropertyAction) {
     if (!activeProfile) return;
     void issueCommand({
       ...command,
       requestId: `ui:${activeProfile.profileId}:${command.type}:${activeProfile.revision}`,
-    } as PersonalCommand);
+    } as Command);
   }
 
   async function readImport(file: File | undefined) {
@@ -342,8 +351,8 @@ export function App() {
                 </option>
               </select>
               <p className="muted">
-                M03 creates an empty foundation profile. Gameplay begins in
-                later milestones.
+                Personal work is available now. City property options are
+                available in the next milestone.
               </p>
               <button type="submit" disabled={loading || !newName.trim()}>
                 Create local profile
@@ -479,6 +488,21 @@ export function App() {
           )}
           {route === "dashboard" ? (
             <Dashboard envelope={activeProfile} />
+          ) : route === "city-map" ? (
+            <CityMap
+              envelope={activeProfile}
+              selectedDistrictId={selectedDistrictId}
+              onSelectDistrict={setSelectedDistrictId}
+              onOpenProperties={() => setRoute("properties")}
+            />
+          ) : route === "properties" ? (
+            <Properties
+              envelope={activeProfile}
+              selectedDistrictId={selectedDistrictId}
+              onSelectDistrict={setSelectedDistrictId}
+              loading={loading || readOnly}
+              onCommand={issuePersonal}
+            />
           ) : route === "classifieds" ? (
             <Classifieds
               envelope={activeProfile}

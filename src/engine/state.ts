@@ -1,5 +1,6 @@
 import { createRng } from "./rng";
 import { initializePersonalState } from "./personal";
+import { initializeRealEstateState } from "./realEstate";
 import type { GameDifficulty, GameState, Result } from "./types";
 
 export function createInitialState(options: {
@@ -54,6 +55,31 @@ export function createInitialState(options: {
       currency: "USD" as const,
       balanceCents: 0,
     },
+    "account.asset.properties": {
+      id: "account.asset.properties",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
+    "account.asset.lease_deposits": {
+      id: "account.asset.lease_deposits",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
+    "account.player.property_arrears": {
+      id: "account.player.property_arrears",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
+    "account.expense.property_rent": {
+      id: "account.expense.property_rent",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
+    "account.expense.property_sale_loss": {
+      id: "account.expense.property_sale_loss",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
   };
 
   const personal = initializePersonalState({
@@ -63,16 +89,20 @@ export function createInitialState(options: {
     rng: rng.value,
     nextId: 2,
   });
+  const realEstate = initializeRealEstateState({
+    clockMinute: 0,
+    nextId: personal.nextId,
+  });
 
   return {
     ok: true,
     value: {
-      stateVersion: 2,
+      stateVersion: 3,
       revision: 0,
       clockMinute: 0,
       playerId,
       rng: personal.rng,
-      nextId: personal.nextId,
+      nextId: realEstate.nextId,
       accounts,
       journal: [
         {
@@ -90,8 +120,12 @@ export function createInitialState(options: {
         },
       ],
       appliedRequestIds: ["system.opening_balance"],
-      scheduledTasks: personal.scheduledTasks,
+      scheduledTasks: [
+        ...personal.scheduledTasks,
+        ...realEstate.scheduledTasks,
+      ],
       personal: personal.personal,
+      realEstate: realEstate.realEstate,
     },
   };
 }

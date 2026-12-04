@@ -28,6 +28,12 @@
 - Added dashboard onboarding goals and Classifieds, Contacts, Garage and Banking apps. Existing M03 saves migrate to schema 2 while preserving their cash balance.
 - Added deterministic engine, migration, UI and E2E coverage for work, expenses, transport and responsive navigation.
 
+## Unreleased — M05 city and property market
+
+- Added the fixed 12-district San Palmera map, 24 named properties, three initially accessible districts, and map/list navigation.
+- Added validated property purchase and sale, tenant-preserving ownership transfer, leases, daily rent income and obligations, arrears recovery, refundable deposits and lease expiry.
+- Migrates M04 schema 2 saves to schema 3 while preserving the existing personal economy; added responsive and keyboard-accessible property UI with engine, migration, UI and E2E coverage.
+
 ## Documentation baseline
 
 - Initial project starter covering the agreed vision, technical design, provisional balancing and M00–M16 work briefs.

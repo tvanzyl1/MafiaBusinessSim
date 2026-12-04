@@ -1,6 +1,6 @@
 # M04 — First jobs, contacts and transport
 
-Status: implementation complete and validated; owner acceptance pending. Prerequisite: M03 accepted by owner.
+Status: accepted by owner on 2026-12-05. Prerequisite: M03 accepted by owner.
 
 ## Read first
 

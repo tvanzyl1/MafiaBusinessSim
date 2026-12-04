@@ -459,6 +459,175 @@ h2 {
   border: 0 !important;
 }
 
+.city-map-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(260px, 0.85fr);
+  gap: 1rem;
+  align-items: start;
+}
+.city-map-panel,
+.district-picker-panel,
+.selected-district-panel,
+.property-toolbar,
+.property-arrears {
+  margin-bottom: 1rem;
+}
+.city-map-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+  background: #171121;
+}
+.map-district rect {
+  fill: #332442;
+  stroke: #695070;
+  stroke-width: 1.5;
+}
+.map-district.accessible rect {
+  fill: #183a3b;
+  stroke: var(--turquoise);
+}
+.map-district.locked rect {
+  fill: #292432;
+  stroke: #796587;
+  stroke-dasharray: 5 4;
+}
+.map-district.selected rect {
+  stroke: var(--gold);
+  stroke-width: 3;
+}
+.map-district text {
+  fill: var(--text);
+  font:
+    10px system-ui,
+    sans-serif;
+  pointer-events: none;
+}
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.district-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  max-height: 28rem;
+  overflow-y: auto;
+}
+.district-option {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+}
+.district-option[aria-pressed="true"] {
+  border-color: var(--gold);
+  box-shadow: inset 3px 0 var(--gold);
+}
+.district-option small {
+  margin-top: 0.25rem;
+  color: var(--muted);
+}
+.selected-district-panel h2 {
+  margin-bottom: 0.45rem;
+}
+.property-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.property-toolbar {
+  display: grid;
+  grid-template-columns: auto minmax(200px, 1fr);
+  gap: 0.5rem 1rem;
+  align-items: center;
+}
+.property-toolbar label {
+  font-weight: 700;
+}
+.property-toolbar p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.property-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+.property-card {
+  min-width: 0;
+  margin: 0;
+}
+.property-card-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.6rem;
+  align-items: flex-start;
+}
+.property-card-heading h2 {
+  margin: 0.2rem 0 0.5rem;
+}
+.status-chip {
+  padding: 0.2rem 0.45rem;
+  border: 1px solid var(--turquoise);
+  border-radius: 999px;
+  color: var(--turquoise);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.locked-chip {
+  border-color: var(--muted);
+  color: var(--muted);
+}
+.property-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem 1rem;
+  margin: 1rem 0;
+}
+.property-facts div {
+  min-width: 0;
+}
+.property-facts dt {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.property-facts dd {
+  margin: 0.15rem 0 0;
+  overflow-wrap: anywhere;
+}
+.property-occupancy {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0.8rem 0;
+  padding: 0.7rem;
+  border-left: 3px solid var(--gold);
+  background: #30263a;
+}
+.property-occupancy small {
+  color: var(--muted);
+}
+.property-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+.property-actions p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.property-arrears {
+  border-color: var(--gold);
+}
+
 @media (max-width: 850px) {
   .workspace {
     grid-template-columns: 1fr;
@@ -482,6 +651,12 @@ h2 {
   .stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .city-map-layout {
+    grid-template-columns: 1fr;
+  }
+  .district-picker {
+    max-height: none;
+  }
 }
 
 @media (max-width: 560px) {
@@ -503,7 +678,20 @@ h2 {
     grid-template-columns: 1fr;
   }
   .job-list,
-  .contact-list {
+  .contact-list,
+  .property-list {
+    grid-template-columns: 1fr;
+  }
+  .property-summary-grid {
+    grid-template-columns: 1fr;
+  }
+  .property-toolbar {
+    grid-template-columns: 1fr;
+  }
+  .property-toolbar p {
+    grid-column: auto;
+  }
+  .district-picker {
     grid-template-columns: 1fr;
   }
   .workspace-main {

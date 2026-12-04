@@ -52,6 +52,17 @@ describe("VICE-NET profiles and shell", () => {
     expect(
       screen.getByRole("button", { name: "Start fallback job" }),
     ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "City Map" }));
+    expect(
+      screen.getByRole("heading", { name: "San Palmera district map" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Properties" }));
+    expect(
+      screen.getByRole("heading", { name: "Property exchange" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Southside Market Stall" }),
+    ).toBeInTheDocument();
     expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument();
   });
 

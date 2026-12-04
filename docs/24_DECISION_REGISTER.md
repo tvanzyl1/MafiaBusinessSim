@@ -53,6 +53,7 @@ Status definitions: CONFIRMED = user expressly selected/required; PROPOSED = des
 | P20 | M02 writer coordination uses exclusive Web Locks; browsers without Web Locks are read-only for saves. No localStorage lease fallback is claimed.                                                                                              |
 | P21 | M03 pre-playable bootstrap used seed 1986 and zero starting cash; M04 preserves that legacy balance while new starts use P22.                                                                                                                 |
 | P22 | Provisional M04 starts: cash follows docs/23 by difficulty; Southside apartment rent $40/day + $10/day living costs; motel $25/day + $10/day. Job and vehicle values follow docs/03 and docs/08. Review in M15; legacy saves retain balances. |
+| P23 | Provisional M05 catalog uses 24 named properties, two parcels per district and four property types; 14-game-day leases, a refundable deposit of two daily rents and resale at 85% of recorded cost. Initial access is Southside, West End and Old Town. All prices and lease tuning remain configurable for M15 review. |
 
 ## Deferred
 

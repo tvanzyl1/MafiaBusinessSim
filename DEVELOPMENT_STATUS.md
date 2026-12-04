@@ -1,17 +1,17 @@
 # Development status
 
-Status: M04 implementation complete and validated; owner acceptance pending.
-Active milestone: M04. Accepted milestones: M00, M01, M02, M03.
+Status: M05 implemented and validated; awaiting owner acceptance.
+Active milestone: M05. Accepted milestones: M00, M01, M02, M03, M04.
 
-| Item                                   | Status                                                                                                        |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Game concept and confirmed decisions   | Documented                                                                                                    |
-| Provisional tuning and design defaults | Documented; not playtested                                                                                    |
-| Repository/tooling                     | Implemented: Node 24 pin, npm lockfile, strict TypeScript, React/Vite/Zustand, lint/format and test scripts   |
-| Simulation and UI                      | M01 deterministic engine; M04 personal work, expenses, contacts, transport and responsive VICE-NET apps      |
-| Saves/migrations                       | M02 local versioned slots; M04 schema 1→2 migration preserves M03 cash                                        |
-| CI and deployment                      | CI validation and manual Pages artifact workflow configured; no deployment                                    |
-| Automated tests                        | M04 full validation passes: 26 unit/UI, 13 integration, 1 simulation and 8 E2E tests                          |
+| Item                                   | Status                                                                                                      |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Game concept and confirmed decisions   | Documented                                                                                                  |
+| Provisional tuning and design defaults | Documented; not playtested                                                                                  |
+| Repository/tooling                     | Implemented: Node 24 pin, npm lockfile, strict TypeScript, React/Vite/Zustand, lint/format and test scripts |
+| Simulation and UI                      | M01 deterministic engine; M04 personal economy; M05 fixed city map, property market and lease lifecycle    |
+| Saves/migrations                       | M02 local versioned slots; M04 schema 1→2 and M05 schema 2→3 migrations preserve existing balances         |
+| CI and deployment                      | CI validation and manual Pages artifact workflow configured; no deployment                                  |
+| Automated tests                        | M05 full validation passes: 32 unit/UI, 14 integration, 1 simulation and 9 E2E tests                        |
 
 ## M00 handoff — 2026-12-04
 
@@ -119,7 +119,28 @@ Actual verification:
 - `$env:CI='true'; npm run validate` — exit 0. Lint, formatting, typecheck, 26 unit/UI tests, 13 integration tests, 1 simulation test, production build, deployment artifact check and 8 Playwright E2E tests passed.
 - Physical desktop/mobile browser smoke was not performed; viewport coverage ran headlessly in Playwright. Coverage was not measured.
 
-M04 is implemented and validated, awaiting explicit owner acceptance. Do not start M05 before acceptance and instruction.
+Owner accepted M04 on 2026-12-05 and authorized progression to M05.
+
+## M05 implementation handoff — 2026-12-05
+
+Implemented an original fixed 12-district city map with three initially accessible districts, 24 named parcels across four property types, and static initial owners. Added accessible map and property-market screens; validated purchase, sale, leasing, occupancy, daily rent, arrears, refundable deposits, lease expiry and tenant preservation on sale. Save schema 2 migrates to schema 3 while preserving M04 profile, clock, cash and personal-economy state. M05 does not add rivals, influence or construction.
+
+Files added: `src/content/city.ts`, `src/engine/realEstate.ts`, `src/ui/PropertyApps.tsx`, `tests/unit/property.test.ts`. Updated: engine state, validation, commands and scheduler; save migration and schema metadata; VICE-NET UI and responsive styles; integration, persistence, UI and Playwright tests; test traceability; `README.md`, `CHANGELOG.md`, `docs/24_DECISION_REGISTER.md`, this file and M04/M05 briefs.
+
+Actual checks:
+
+- `$env:CI='true'; npm run validate` — exit 0. ESLint, Prettier, TypeScript typecheck, 32 unit/UI tests, 14 integration tests, 1 simulation test, production build, deployment artifact check, and all 9 Playwright E2E tests passed. The Playwright process returned cleanly.
+- Property tests cover initial map/content invariants, acquisition and sale ledger postings, duplicate ownership rejection, tenant preservation, conflicting occupancy, locked-district explanation, rent arrears and repayment, exactly-once scheduled settlement after reload, lease expiry/deposit settlement, and insufficient funds.
+- Migration tests cover an M04 schema 2 save migrating to schema 3 without losing existing cash/profile/clock state. E2E covers keyboard map selection, a 320px map/property viewport, and a complete property lease flow. Existing regressions remained green.
+- `git diff --check` — exit 0; Git emitted only line-ending conversion warnings for modified files.
+
+Manual desktop/mobile browser and physical-device smoke were not performed. Responsive widths, keyboard interaction and the property journey were checked headlessly in Playwright only. Coverage was not measured. No known failing checks remain. P23 property counts, starting access, lease length/deposit and resale rate are configurable provisional defaults awaiting later balance review; they have not been promoted to confirmed design.
+
+Acceptance: pending owner review. Do not begin M06 until M05 is explicitly accepted.
+
+## M04 acceptance — 2026-12-05
+
+Owner accepted M04 and authorized progression to M05.
 
 ## Update after each milestone
 
