@@ -10,10 +10,13 @@ import {
   PROPERTY_MARKET_OWNER_ID,
   validateCityContent,
 } from "../content/city";
+import { validateBusinessState } from "./businesses";
+import { validateWorkforceState } from "./workforce";
+import { validateEventSystem } from "./events";
 
 export function validateState(state: GameState): Result<true> {
   if (
-    state.stateVersion !== 3 ||
+    state.stateVersion !== 6 ||
     !Number.isSafeInteger(state.revision) ||
     state.revision < 0 ||
     !Number.isSafeInteger(state.clockMinute) ||
@@ -56,6 +59,21 @@ export function validateState(state: GameState): Result<true> {
     return invalid(
       "INVALID_PROPERTY",
       "Property ownership, occupancy, leases or rent balances are invalid.",
+    );
+  if (!validateBusinessState(state))
+    return invalid(
+      "INVALID_BUSINESS",
+      "Business records, inventory or accounting are invalid.",
+    );
+  if (!validateWorkforceState(state))
+    return invalid(
+      "INVALID_EMPLOYEE",
+      "Workforce, operations or payroll are invalid.",
+    );
+  if (!validateEventSystem(state))
+    return invalid(
+      "INVALID_OPERATION",
+      "Event, heat or investigation state is invalid.",
     );
 
   const balances = new Map<string, number>();
@@ -156,6 +174,28 @@ export function validateState(state: GameState): Result<true> {
             lease.leaseId === task.leaseId &&
             lease.status === "active" &&
             lease.nextRentMinute === task.dueMinute,
+        )) ||
+      (task.kind === "business_hour" &&
+        !state.businessState.businesses.some(
+          (business) =>
+            business.businessId === task.businessId &&
+            business.status === "active" &&
+            business.nextTradeMinute === task.dueMinute,
+        )) ||
+      (task.kind === "employee_payroll" &&
+        !state.workforceState.employees.some(
+          (employee) =>
+            employee.employeeId === task.employeeId &&
+            employee.status === "active" &&
+            employee.assignedBusinessId !== null &&
+            employee.nextPayrollMinute === task.dueMinute,
+        )) ||
+      (task.kind === "supply_run_completion" &&
+        !state.workforceState.operations.some(
+          (operation) =>
+            operation.operationId === task.operationId &&
+            operation.status === "active" &&
+            operation.dueMinute === task.dueMinute,
         ))
     )
       return invalid("INVALID_TASK", `Scheduled task ${task.id} is invalid.`);
@@ -392,6 +432,16 @@ function validatePersonalState(state: GameState): boolean {
       vehicleIds.has(vehicle.vehicleId) ||
       !definition ||
       vehicle.cargoCapacityUnits !== definition.cargoCapacityUnits ||
+      !Number.isSafeInteger(vehicle.condition) ||
+      vehicle.condition < 0 ||
+      vehicle.condition > 100 ||
+      (vehicle.assignedOperationId !== null &&
+        !state.workforceState.operations.some(
+          (o) =>
+            o.operationId === vehicle.assignedOperationId &&
+            o.status === "active" &&
+            o.vehicleId === vehicle.vehicleId,
+        )) ||
       !Number.isSafeInteger(vehicle.purchasedMinute) ||
       vehicle.purchasedMinute < 0 ||
       vehicle.purchasedMinute > state.clockMinute

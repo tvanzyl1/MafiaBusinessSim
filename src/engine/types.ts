@@ -31,7 +31,25 @@ export type JournalTransaction = {
     | "property_arrears_payment"
     | "property_deposit_refund"
     | "property_deposit_offset"
-    | "property_rent_income";
+    | "property_rent_income"
+    | "business_establishment"
+    | "business_supply_purchase"
+    | "business_funding"
+    | "business_trade"
+    | "business_operating_cost"
+    | "business_arrears_payment"
+    | "business_upgrade"
+    | "business_closure"
+    | "business_sale"
+    | "employee_payroll"
+    | "payroll_arrears_payment"
+    | "vehicle_maintenance"
+    | "supply_run_order"
+    | "supply_run_cancel"
+    | "supply_run_loss"
+    | "external_delivery_fee"
+    | "event_resolution"
+    | "police_fine";
   requestId: string;
   postings: Posting[];
 };
@@ -76,12 +94,190 @@ export type PropertyRentTask = {
   leaseId: string;
 };
 
+export type BusinessHourTask = {
+  id: string;
+  dueMinute: number;
+  phase: number;
+  kind: "business_hour";
+  businessId: string;
+};
+
+export type EmployeePayrollTask = {
+  id: string;
+  dueMinute: number;
+  phase: number;
+  kind: "employee_payroll";
+  employeeId: string;
+};
+
+export type SupplyRunCompletionTask = {
+  id: string;
+  dueMinute: number;
+  phase: number;
+  kind: "supply_run_completion";
+  operationId: string;
+};
+
+export type EventCheckTask = {
+  id: string;
+  dueMinute: number;
+  phase: number;
+  kind: "event_check";
+};
+export type EventDeadlineTask = {
+  id: string;
+  dueMinute: number;
+  phase: number;
+  kind: "event_deadline";
+  eventId: string;
+};
+export type HeatRecoveryTask = {
+  id: string;
+  dueMinute: number;
+  phase: number;
+  kind: "heat_recovery";
+};
+export type PoliceClosureEndTask = {
+  id: string;
+  dueMinute: number;
+  phase: number;
+  kind: "police_closure_end";
+  closureId: string;
+};
+
+export type EventTargetType = "player" | "business" | "vehicle" | "district";
+export type EventInstance = {
+  eventId: string;
+  definitionId: string;
+  targetType: EventTargetType;
+  targetId: string;
+  createdMinute: number;
+  dueMinute: number | null;
+  status: "pending" | "resolved" | "cancelled";
+  selectedChoiceId: string | null;
+  settlementId: string | null;
+  chainDepth: number;
+  deferredOffline: boolean;
+};
+export type NewsEntry = {
+  newsId: string;
+  minute: number;
+  headline: string;
+  body: string;
+  eventId: string | null;
+};
+export type Investigation = {
+  caseId: string;
+  targetType: EventTargetType;
+  targetId: string;
+  severity: 1 | 2 | 3;
+  openedMinute: number;
+  status: "active" | "resolved";
+};
+export type PoliceClosure = {
+  closureId: string;
+  businessId: string;
+  eventId: string;
+  dueMinute: number;
+  restoreOpen: boolean;
+  status: "active" | "ended";
+};
+export type EventSystemState = {
+  events: EventInstance[];
+  news: NewsEntry[];
+  cooldowns: Record<string, number>;
+  playerHeat: number;
+  businessHeat: Record<string, number>;
+  districtHeat: Record<string, number>;
+  investigations: Investigation[];
+  closures: PoliceClosure[];
+  suspendedTargetIds: string[];
+  nextEventNumber: number;
+  nextCaseNumber: number;
+};
+
+export type BusinessInstance = {
+  businessId: string;
+  definitionId: string;
+  propertyId: string;
+  ownerId: string;
+  status: "active" | "closed" | "sold";
+  establishedMinute: number;
+  isOpen: boolean;
+  pricePerCustomerCents: number;
+  stockUnits: number;
+  stockCostCents: number;
+  staffingUnits: 0 | 1;
+  upgradeLevel: number;
+  arrearsCents: number;
+  nextTradeMinute: number;
+  customersServed: number;
+  revenueCents: number;
+  costOfGoodsCents: number;
+  operatingCostCents: number;
+  assignedEmployeeIds: string[];
+  inboundUnits: number;
+  inboundCostCents: number;
+};
+
+export type BusinessState = {
+  businesses: BusinessInstance[];
+  nextBusinessNumber: number;
+  totalArrearsCents: number;
+};
+
+export type EmployeeInstance = {
+  employeeId: string;
+  definitionId: string;
+  role: "worker" | "driver" | "security";
+  status: "active" | "dismissed";
+  hiredMinute: number;
+  assignedBusinessId: string | null;
+  assignedOperationId: string | null;
+  nextPayrollMinute: number | null;
+  payrollArrearsCents: number;
+};
+
+export type SupplyRunOperation = {
+  operationId: string;
+  businessId: string;
+  resourceId: string;
+  units: number;
+  unitCostCents: number;
+  reservedCostCents: number;
+  deliveryFeeCents: number;
+  method: "own" | "external";
+  driverEmployeeId: string | null;
+  vehicleId: string | null;
+  startedMinute: number;
+  dueMinute: number;
+  plannedOutcome: "delivered" | "partial" | "delayed" | "lost";
+  delayCount: number;
+  status: "active" | "completed" | "cancelled";
+  settlementId: string | null;
+};
+
+export type WorkforceState = {
+  employees: EmployeeInstance[];
+  operations: SupplyRunOperation[];
+  nextOperationNumber: number;
+  payrollArrearsCents: number;
+  supplierStock: Record<string, number>;
+};
+
 export type ScheduledTask =
   | CreditTask
   | OperationCompletionTask
   | DailyExpenseTask
   | OfferRefreshTask
-  | PropertyRentTask;
+  | PropertyRentTask
+  | BusinessHourTask
+  | EmployeePayrollTask
+  | SupplyRunCompletionTask
+  | EventCheckTask
+  | EventDeadlineTask
+  | HeatRecoveryTask
+  | PoliceClosureEndTask;
 
 export type ContactInstance = {
   id: string;
@@ -111,6 +307,8 @@ export type VehicleInstance = {
   definitionId: string;
   purchasedMinute: number;
   cargoCapacityUnits: number;
+  condition: number;
+  assignedOperationId: string | null;
 };
 
 export type PersonalState = {
@@ -155,7 +353,7 @@ export type RealEstateState = {
 };
 
 export type GameState = {
-  stateVersion: 3;
+  stateVersion: 6;
   revision: number;
   clockMinute: number;
   playerId: string;
@@ -167,6 +365,9 @@ export type GameState = {
   scheduledTasks: ScheduledTask[];
   personal: PersonalState;
   realEstate: RealEstateState;
+  businessState: BusinessState;
+  workforceState: WorkforceState;
+  eventSystem: EventSystemState;
 };
 
 export type DomainErrorCode =
@@ -184,7 +385,11 @@ export type DomainErrorCode =
   | "INVALID_VEHICLE"
   | "INVALID_HOUSING"
   | "INVALID_PROPERTY"
-  | "INVALID_LEASE";
+  | "INVALID_LEASE"
+  | "INVALID_BUSINESS"
+  | "INVALID_INVENTORY"
+  | "INVALID_EMPLOYEE"
+  | "INVALID_OPERATION";
 
 export type DomainError = { code: DomainErrorCode; message: string };
 export type Result<T> =
@@ -260,6 +465,156 @@ export type PropertyCommand =
   | SellPropertyCommand
   | LeasePropertyCommand
   | PayPropertyArrearsCommand;
+
+export type EstablishBusinessCommand = {
+  type: "establishBusiness";
+  requestId: string;
+  propertyId: string;
+  definitionId: string;
+};
+
+export type PurchaseBusinessSupplyCommand = {
+  type: "purchaseBusinessSupply";
+  requestId: string;
+  businessId: string;
+  units: number;
+};
+
+export type FundBusinessCommand = {
+  type: "fundBusiness";
+  requestId: string;
+  businessId: string;
+  amountCents: number;
+};
+
+export type SetBusinessPriceCommand = {
+  type: "setBusinessPrice";
+  requestId: string;
+  businessId: string;
+  pricePerCustomerCents: number;
+};
+
+export type SetBusinessOpenCommand = {
+  type: "setBusinessOpen";
+  requestId: string;
+  businessId: string;
+  isOpen: boolean;
+};
+
+export type SetBusinessStaffingCommand = {
+  type: "setBusinessStaffing";
+  requestId: string;
+  businessId: string;
+  staffingUnits: 0 | 1;
+};
+
+export type UpgradeBusinessCommand = {
+  type: "upgradeBusiness";
+  requestId: string;
+  businessId: string;
+};
+
+export type CloseBusinessCommand = {
+  type: "closeBusiness";
+  requestId: string;
+  businessId: string;
+};
+
+export type PayBusinessArrearsCommand = {
+  type: "payBusinessArrears";
+  requestId: string;
+  businessId: string;
+  amountCents: number;
+};
+
+export type SellBusinessCommand = {
+  type: "sellBusiness";
+  requestId: string;
+  businessId: string;
+};
+
+export type BusinessCommand =
+  | EstablishBusinessCommand
+  | PurchaseBusinessSupplyCommand
+  | FundBusinessCommand
+  | SetBusinessPriceCommand
+  | SetBusinessOpenCommand
+  | SetBusinessStaffingCommand
+  | UpgradeBusinessCommand
+  | CloseBusinessCommand
+  | PayBusinessArrearsCommand
+  | SellBusinessCommand;
+
+export type RecruitEmployeeCommand = {
+  type: "recruitEmployee";
+  requestId: string;
+  definitionId: string;
+};
+
+export type AssignEmployeeCommand = {
+  type: "assignEmployee";
+  requestId: string;
+  employeeId: string;
+  businessId: string | null;
+};
+
+export type DismissEmployeeCommand = {
+  type: "dismissEmployee";
+  requestId: string;
+  employeeId: string;
+};
+
+export type PayPayrollArrearsCommand = {
+  type: "payPayrollArrears";
+  requestId: string;
+  employeeId: string;
+  amountCents: number;
+};
+
+export type MaintainVehicleCommand = {
+  type: "maintainVehicle";
+  requestId: string;
+  vehicleId: string;
+};
+
+export type StartSupplyRunCommand = {
+  type: "startSupplyRun";
+  requestId: string;
+  businessId: string;
+  units: number;
+  method: "own" | "external";
+  driverEmployeeId?: string;
+  vehicleId?: string;
+};
+
+export type CancelSupplyRunCommand = {
+  type: "cancelSupplyRun";
+  requestId: string;
+  operationId: string;
+};
+
+export type WorkforceCommand =
+  | RecruitEmployeeCommand
+  | AssignEmployeeCommand
+  | DismissEmployeeCommand
+  | PayPayrollArrearsCommand
+  | MaintainVehicleCommand
+  | StartSupplyRunCommand
+  | CancelSupplyRunCommand;
+
+export type ResolveEventCommand = {
+  type: "resolveEvent";
+  requestId: string;
+  eventId: string;
+  choiceId: string;
+};
+export type ResolveInvestigationCommand = {
+  type: "resolveInvestigation";
+  requestId: string;
+  caseId: string;
+  choice: "counsel" | "cooperate" | "contest";
+};
+export type EventCommand = ResolveEventCommand | ResolveInvestigationCommand;
 
 export type PersonalCommand =
   | StartJobCommand

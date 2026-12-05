@@ -5,8 +5,18 @@ import { LocalStoragePort } from "../persistence/storage";
 import type { SaveEnvelope } from "../persistence/save";
 import { useAppStore } from "../store/appStore";
 import { FALLBACK_OFFER_ID } from "../engine/personal";
-import type { Command, PersonalCommand, PropertyCommand } from "../engine";
+import type {
+  BusinessCommand,
+  Command,
+  PersonalCommand,
+  PropertyCommand,
+  WorkforceCommand,
+  EventCommand,
+} from "../engine";
 import { CityMap, Properties } from "./PropertyApps";
+import { Businesses } from "./BusinessApps";
+import { EventInbox, Intelligence, Legal } from "./EventApps";
+import { EMPLOYEE_DEFINITIONS } from "../content/workforce";
 import {
   EXPENSE_MULTIPLIER_BPS,
   CONTACT_DEFINITIONS,
@@ -33,21 +43,38 @@ type PropertyAction = PropertyCommand extends infer Command
     : never
   : never;
 
+type BusinessAction = BusinessCommand extends infer Command
+  ? Command extends { requestId: string }
+    ? Omit<Command, "requestId">
+    : never
+  : never;
+
+type WorkforceAction = WorkforceCommand extends infer Command
+  ? Command extends { requestId: string }
+    ? Omit<Command, "requestId">
+    : never
+  : never;
+type EventAction = EventCommand extends infer Command
+  ? Command extends { requestId: string }
+    ? Omit<Command, "requestId">
+    : never
+  : never;
+
 const apps = [
   { id: "dashboard", label: "Dashboard", icon: "▦", available: true },
   { id: "classifieds", label: "Classifieds", icon: "▤", available: true },
   { id: "contacts", label: "Contacts", icon: "♧", available: true },
   { id: "banking", label: "Banking", icon: "$", available: true },
   { id: "city-map", label: "City Map", icon: "⌖", available: true },
-  { id: "messages", label: "Messages", icon: "✉" },
+  { id: "messages", label: "Messages", icon: "✉", available: true },
   { id: "properties", label: "Properties", icon: "⌂", available: true },
   { id: "garage", label: "Garage", icon: "▱", available: true },
-  { id: "businesses", label: "Businesses", icon: "▥" },
+  { id: "businesses", label: "Businesses", icon: "▥", available: true },
   { id: "operations", label: "Operations", icon: "◷" },
-  { id: "personnel", label: "Personnel", icon: "♙" },
+  { id: "personnel", label: "Personnel", icon: "♙", available: true },
   { id: "inventory", label: "Inventory", icon: "▣" },
-  { id: "intelligence", label: "Intelligence", icon: "⌕" },
-  { id: "legal", label: "Legal", icon: "§" },
+  { id: "intelligence", label: "Intelligence", icon: "⌕", available: true },
+  { id: "legal", label: "Legal", icon: "§", available: true },
   { id: "organization", label: "Organization", icon: "♜" },
   { id: "rankings", label: "Rankings", icon: "≡" },
   { id: "financials", label: "Financials", icon: "¢" },
@@ -183,6 +210,30 @@ export function App() {
   }
 
   function issuePersonal(command: PersonalAction | PropertyAction) {
+    if (!activeProfile) return;
+    void issueCommand({
+      ...command,
+      requestId: `ui:${activeProfile.profileId}:${command.type}:${activeProfile.revision}`,
+    } as Command);
+  }
+
+  function issueBusiness(command: BusinessAction | WorkforceAction) {
+    if (!activeProfile) return;
+    void issueCommand({
+      ...command,
+      requestId: `ui:${activeProfile.profileId}:${command.type}:${activeProfile.revision}`,
+    } as Command);
+  }
+
+  function issueWorkforce(command: WorkforceAction) {
+    if (!activeProfile) return;
+    void issueCommand({
+      ...command,
+      requestId: `ui:${activeProfile.profileId}:${command.type}:${activeProfile.revision}`,
+    } as Command);
+  }
+
+  function issueEvent(command: EventAction) {
     if (!activeProfile) return;
     void issueCommand({
       ...command,
@@ -351,8 +402,8 @@ export function App() {
                 </option>
               </select>
               <p className="muted">
-                Personal work is available now. City property options are
-                available in the next milestone.
+                Personal work, city properties, and first businesses are
+                available in the local simulation.
               </p>
               <button type="submit" disabled={loading || !newName.trim()}>
                 Create local profile
@@ -503,6 +554,12 @@ export function App() {
               loading={loading || readOnly}
               onCommand={issuePersonal}
             />
+          ) : route === "businesses" ? (
+            <Businesses
+              envelope={activeProfile}
+              loading={loading || readOnly}
+              onCommand={issueBusiness}
+            />
           ) : route === "classifieds" ? (
             <Classifieds
               envelope={activeProfile}
@@ -516,6 +573,27 @@ export function App() {
               envelope={activeProfile}
               loading={loading || readOnly}
               onCommand={issuePersonal}
+              onMaintenance={issueWorkforce}
+            />
+          ) : route === "personnel" ? (
+            <Personnel
+              envelope={activeProfile}
+              loading={loading || readOnly}
+              onCommand={issueWorkforce}
+            />
+          ) : route === "messages" ? (
+            <EventInbox
+              envelope={activeProfile}
+              loading={loading || readOnly}
+              onCommand={issueEvent}
+            />
+          ) : route === "intelligence" ? (
+            <Intelligence envelope={activeProfile} />
+          ) : route === "legal" ? (
+            <Legal
+              envelope={activeProfile}
+              loading={loading || readOnly}
+              onCommand={issueEvent}
             />
           ) : route === "banking" ? (
             <Banking
@@ -778,8 +856,8 @@ function Dashboard({ envelope }: { envelope: SaveEnvelope }) {
               and expenses active
             </li>
             <li>
-              <span className="status-dot muted-dot" aria-hidden="true" />{" "}
-              Businesses and properties remain locked
+              <span className="status-dot" aria-hidden="true" /> Crew hiring and
+              timed supply logistics are available
             </li>
           </ul>
         </section>
@@ -964,14 +1042,154 @@ function Contacts({ envelope }: { envelope: SaveEnvelope }) {
   );
 }
 
-function Garage({
+function Personnel({
   envelope,
   loading,
   onCommand,
 }: {
   envelope: SaveEnvelope;
   loading: boolean;
+  onCommand: (command: WorkforceAction) => void;
+}) {
+  const state = envelope.gameState;
+  const active = state.workforceState.employees.filter(
+    (e) => e.status === "active",
+  );
+  const candidates = EMPLOYEE_DEFINITIONS.filter(
+    (d) => !active.some((e) => e.definitionId === d.id),
+  );
+  const businesses = state.businessState.businesses.filter(
+    (b) => b.status === "active",
+  );
+  const arrears = state.workforceState.payrollArrearsCents;
+  return (
+    <section className="page-content" aria-labelledby="personnel-heading">
+      <p className="eyebrow">VICE-NET / PERSONNEL</p>
+      <h1 id="personnel-heading">Crew and payroll</h1>
+      <p className="intro">
+        Hire named workers, drivers and security. Assign each person to one
+        active business; wages are due daily.
+      </p>
+      <div className="panel">
+        <h2>Available candidates</h2>
+        {candidates.length ? (
+          <ul className="profile-list">
+            {candidates.map((d) => (
+              <li key={d.id}>
+                <div>
+                  <strong>
+                    {d.name} · {d.role}
+                  </strong>
+                  <small>{formatMoney(d.dailyWageCents)} daily</small>
+                </div>
+                <button
+                  disabled={loading}
+                  onClick={() =>
+                    onCommand({ type: "recruitEmployee", definitionId: d.id })
+                  }
+                >
+                  Hire
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted">No candidates available.</p>
+        )}
+      </div>
+      <div className="panel">
+        <h2>Payroll arrears</h2>
+        <p>{formatMoney(arrears)} USD</p>
+        <p className="muted">
+          Unpaid wages remain owed after reassignment or dismissal.
+        </p>
+      </div>
+      <div className="job-list">
+        {state.workforceState.employees.map((employee) => {
+          const definition = EMPLOYEE_DEFINITIONS.find(
+            (d) => d.id === employee.definitionId,
+          )!;
+          return (
+            <article className="panel job-card" key={employee.employeeId}>
+              <p className="eyebrow">
+                {employee.status.toUpperCase()} · {employee.role}
+              </p>
+              <h2>{definition.name}</h2>
+              <p>
+                {formatMoney(definition.dailyWageCents)} daily · personal
+                arrears {formatMoney(employee.payrollArrearsCents)}
+              </p>
+              <label htmlFor={`assignment-${employee.employeeId}`}>
+                Business assignment
+              </label>
+              <select
+                id={`assignment-${employee.employeeId}`}
+                disabled={loading || employee.assignedOperationId !== null}
+                value={employee.assignedBusinessId ?? ""}
+                onChange={(event) =>
+                  onCommand({
+                    type: "assignEmployee",
+                    employeeId: employee.employeeId,
+                    businessId: event.target.value || null,
+                  })
+                }
+              >
+                <option value="">Unassigned</option>
+                {businesses.map((b) => (
+                  <option value={b.businessId} key={b.businessId}>
+                    {b.definitionId}
+                  </option>
+                ))}
+              </select>
+              {employee.payrollArrearsCents > 0 && (
+                <button
+                  disabled={
+                    loading ||
+                    state.accounts["account.player.cash"]!.balanceCents <
+                      employee.payrollArrearsCents
+                  }
+                  onClick={() =>
+                    onCommand({
+                      type: "payPayrollArrears",
+                      employeeId: employee.employeeId,
+                      amountCents: employee.payrollArrearsCents,
+                    })
+                  }
+                >
+                  Pay arrears
+                </button>
+              )}
+              {employee.status === "active" && (
+                <button
+                  disabled={loading || employee.assignedOperationId !== null}
+                  onClick={() =>
+                    onCommand({
+                      type: "dismissEmployee",
+                      employeeId: employee.employeeId,
+                    })
+                  }
+                >
+                  Dismiss
+                </button>
+              )}
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function Garage({
+  envelope,
+  loading,
+  onCommand,
+  onMaintenance,
+}: {
+  envelope: SaveEnvelope;
+  loading: boolean;
   onCommand: (command: PersonalAction) => void;
+  onMaintenance: (command: WorkforceAction) => void;
 }) {
   const state = envelope.gameState;
   const cash = state.accounts["account.player.cash"]?.balanceCents ?? 0;
@@ -999,7 +1217,7 @@ function Garage({
               <p>{vehicle.description}</p>
               <p>
                 {instance
-                  ? `Owned · purchased Day ${dayNumber(instance.purchasedMinute)}`
+                  ? `Owned · purchased Day ${dayNumber(instance.purchasedMinute)} · condition ${instance.condition}%`
                   : formatMoney(vehicle.purchasePriceCents)}
               </p>
               {!instance && (
@@ -1016,6 +1234,25 @@ function Garage({
                   {cash < vehicle.purchasePriceCents
                     ? "Not enough cash"
                     : `Purchase ${vehicle.name}`}
+                </button>
+              )}
+              {instance && (
+                <button
+                  type="button"
+                  disabled={
+                    loading ||
+                    instance.condition === 100 ||
+                    instance.assignedOperationId !== null ||
+                    cash < (100 - instance.condition) * 100
+                  }
+                  onClick={() =>
+                    onMaintenance({
+                      type: "maintainVehicle",
+                      vehicleId: instance.vehicleId,
+                    })
+                  }
+                >
+                  Maintain · {formatMoney((100 - instance.condition) * 100)}
                 </button>
               )}
             </article>

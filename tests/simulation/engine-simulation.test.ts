@@ -29,7 +29,12 @@ describe("headless engine smoke simulation", () => {
     expect(state.clockMinute).toBe(43_200);
     expect(state.accounts["account.player.cash"]?.balanceCents).toBe(0);
     expect(state.personal.arrearsCents).toBe(137_000);
-    expect(state.scheduledTasks).toHaveLength(3);
-    expect(state.journal).toHaveLength(91);
+    expect(state.scheduledTasks).toHaveLength(5);
+    expect(state.journal).toHaveLength(95);
+    expect(
+      state.journal.filter(
+        (transaction) => transaction.cause === "event_resolution",
+      ),
+    ).toHaveLength(4);
   });
 });

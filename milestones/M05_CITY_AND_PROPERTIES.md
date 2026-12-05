@@ -1,6 +1,6 @@
 # M05 — Fixed city map and property/lease market
 
-Status: implemented and validated; awaiting owner acceptance. Prerequisite: M04 accepted by owner on 2026-12-05.
+Status: accepted by owner on 2026-12-05. Prerequisite: M04 accepted by owner on 2026-12-05.
 
 ## Read first
 
@@ -22,4 +22,4 @@ No autonomous rivals, influence simulation or construction yet.
 
 ## Handoff
 
-Implementation and validation are complete; see [DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md) for actual commands, results, acceptance coverage and unverified physical smoke. P23 contains the provisional configurable property defaults. No known failing checks remain. Owner acceptance is pending; do not start M06 until accepted.
+Implementation and validation are complete; see [DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md) for actual commands, results, acceptance coverage and unverified physical smoke. P23 contains the provisional configurable property defaults. No known failing checks remain. Owner accepted M05 on 2026-12-05 and authorized M06.

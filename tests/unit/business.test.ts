@@ -1,0 +1,237 @@
+import { describe, expect, it } from "vitest";
+import {
+  BUSINESS_DEFINITIONS,
+  validateBusinessContent,
+} from "../../src/content/business";
+import {
+  advance,
+  createInitialState,
+  execute,
+  validateState,
+} from "../../src/engine";
+import type { GameState } from "../../src/engine";
+
+function initial(cash = 5_000_000): GameState {
+  const result = createInitialState({
+    seed: 1986,
+    startingCashCents: cash,
+    playerName: "Business Owner",
+  });
+  if (!result.ok) throw new Error(result.error.message);
+  return result.value;
+}
+
+function command(state: GameState, data: Record<string, unknown>): GameState {
+  const result = execute(state, {
+    ...data,
+    requestId: `test:${state.revision}:${String(data.type)}`,
+  } as Parameters<typeof execute>[1]);
+  if (!result.ok)
+    throw new Error(`${result.error.code}: ${result.error.message}`);
+  return result.value;
+}
+
+function leasedStall(): { state: GameState; businessId: string } {
+  let state = command(initial(), {
+    type: "leaseProperty",
+    propertyId: "property.southside-market-stall",
+  });
+  state = command(state, {
+    type: "establishBusiness",
+    propertyId: "property.southside-market-stall",
+    definitionId: "business.trading-stall",
+  });
+  const businessId = state.businessState.businesses[0]!.businessId;
+  state = command(state, {
+    type: "fundBusiness",
+    businessId,
+    amountCents: 100_000,
+  });
+  state = command(state, {
+    type: "purchaseBusinessSupply",
+    businessId,
+    units: 20,
+  });
+  return { state, businessId };
+}
+
+describe("M06 business lifecycle and trade", () => {
+  it("validates the three first-business definitions", () => {
+    expect(BUSINESS_DEFINITIONS.map(({ id }) => id)).toEqual([
+      "business.trading-stall",
+      "business.laundromat",
+      "business.pawn-shop",
+    ]);
+    expect(validateBusinessContent()).toEqual([]);
+  });
+
+  it("leases, fits out, funds and trades within hourly demand and available stock", () => {
+    const { state: prepared, businessId } = leasedStall();
+    const advanced = advance(prepared, 9 * 60);
+    expect(advanced.ok).toBe(true);
+    if (!advanced.ok) return;
+    const state = advanced.value;
+    const business = state.businessState.businesses.find(
+      (entry) => entry.businessId === businessId,
+    )!;
+    expect(business.customersServed).toBe(8);
+    expect(business.stockUnits).toBe(12);
+    expect(business.revenueCents).toBe(5_200);
+    expect(business.costOfGoodsCents).toBe(1_600);
+    expect(business.operatingCostCents).toBe(900);
+    expect(
+      state.accounts[`account.business.${businessId}.cash`]!.balanceCents,
+    ).toBe(100_300);
+    expect(validateState(state).ok).toBe(true);
+  });
+
+  it("settles closed-hour operating costs at midnight without generating sales", () => {
+    let state = command(initial(), {
+      type: "leaseProperty",
+      propertyId: "property.southside-market-stall",
+    });
+    state = command(state, {
+      type: "establishBusiness",
+      propertyId: "property.southside-market-stall",
+      definitionId: "business.trading-stall",
+    });
+    const businessId = state.businessState.businesses[0]!.businessId;
+    state = command(state, {
+      type: "setBusinessOpen",
+      businessId,
+      isOpen: false,
+    });
+    const advanced = advance(state, 1_440);
+    expect(advanced.ok).toBe(true);
+    if (!advanced.ok) return;
+    const business = advanced.value.businessState.businesses[0]!;
+    expect(business.revenueCents).toBe(0);
+    expect(business.operatingCostCents).toBe(2_400);
+    expect(business.arrearsCents).toBe(2_400);
+    expect(
+      advanced.value.accounts["account.player.business_arrears"]!.balanceCents,
+    ).toBe(-2_400);
+    expect(validateState(advanced.value).ok).toBe(true);
+  });
+
+  it("splits finite district demand across same-category businesses", () => {
+    let state = initial(20_000_000);
+    for (const propertyId of [
+      "property.west-end-service-shop",
+      "property.west-end-tenanted-arcade",
+    ]) {
+      state = command(state, { type: "buyProperty", propertyId });
+      state = command(state, {
+        type: "establishBusiness",
+        propertyId,
+        definitionId: "business.pawn-shop",
+      });
+      const businessId = state.businessState.businesses.at(-1)!.businessId;
+      state = command(state, {
+        type: "fundBusiness",
+        businessId,
+        amountCents: 100_000,
+      });
+      state = command(state, {
+        type: "purchaseBusinessSupply",
+        businessId,
+        units: 12,
+      });
+    }
+    const traded = advance(state, 600);
+    expect(traded.ok).toBe(true);
+    if (!traded.ok) return;
+    const sales = traded.value.businessState.businesses.map(
+      (business) => business.customersServed,
+    );
+    expect(sales).toEqual([4, 3]);
+    expect(sales.reduce((total, customers) => total + customers, 0)).toBe(7);
+    expect(validateState(traded.value).ok).toBe(true);
+  });
+
+  it("records stockout, sale and equipment write-off in the ledger", () => {
+    const { state: prepared, businessId } = leasedStall();
+    const trading = advance(prepared, 12 * 60);
+    expect(trading.ok).toBe(true);
+    if (!trading.ok) return;
+    const stockedBusiness = trading.value.businessState.businesses[0]!;
+    expect(stockedBusiness.customersServed).toBe(20);
+    expect(stockedBusiness.stockUnits).toBe(0);
+    const sold = execute(trading.value, {
+      type: "sellBusiness",
+      businessId,
+      requestId: "test:sell",
+    });
+    expect(sold.ok).toBe(true);
+    if (!sold.ok) return;
+    expect(sold.value.businessState.businesses[0]!.status).toBe("sold");
+    expect(
+      sold.value.accounts["account.asset.business_equipment"]!.balanceCents,
+    ).toBe(0);
+    expect(
+      sold.value.accounts["account.asset.business_inventory"]!.balanceCents,
+    ).toBe(0);
+    expect(
+      sold.value.scheduledTasks.some((task) => task.kind === "business_hour"),
+    ).toBe(false);
+    expect(sold.value.journal.at(-1)?.cause).toBe("business_sale");
+    expect(validateState(sold.value).ok).toBe(true);
+  });
+
+  it("rejects an active property sale and an underfunded supply order atomically", () => {
+    const state = command(
+      command(initial(200_000), {
+        type: "leaseProperty",
+        propertyId: "property.southside-market-stall",
+      }),
+      {
+        type: "establishBusiness",
+        propertyId: "property.southside-market-stall",
+        definitionId: "business.trading-stall",
+      },
+    );
+    const businessId = state.businessState.businesses[0]!.businessId;
+    const sale = execute(state, {
+      type: "sellProperty",
+      propertyId: "property.southside-market-stall",
+      requestId: "test:sell-property",
+    });
+    expect(sale).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_PROPERTY" },
+    });
+    const supply = execute(state, {
+      type: "purchaseBusinessSupply",
+      businessId,
+      units: 20,
+      requestId: "test:no-business-cash",
+    });
+    expect(supply).toMatchObject({
+      ok: false,
+      error: { code: "INSUFFICIENT_FUNDS" },
+    });
+    expect(state.businessState.businesses[0]!.stockUnits).toBe(0);
+    expect(validateState(state).ok).toBe(true);
+  });
+
+  it("auto-closes a business when its leased unit expires", () => {
+    const { state: prepared, businessId } = leasedStall();
+    const expired = advance(prepared, 14 * 1_440);
+    expect(expired.ok).toBe(true);
+    if (!expired.ok) return;
+    expect(
+      expired.value.businessState.businesses.find(
+        (entry) => entry.businessId === businessId,
+      )?.status,
+    ).toBe("closed");
+    expect(
+      expired.value.realEstate.leases.find(
+        (lease) => lease.tenantId === expired.value.playerId,
+      )?.status,
+    ).toBe("ended");
+    expect(
+      expired.value.accounts["account.asset.business_equipment"]!.balanceCents,
+    ).toBe(0);
+    expect(validateState(expired.value).ok).toBe(true);
+  });
+});

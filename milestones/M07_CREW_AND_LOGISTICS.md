@@ -1,6 +1,6 @@
 # M07 — Employees, operations and supply chains
 
-Status: not started. Prerequisite: M06 accepted by owner.
+Status: accepted by owner on 2026-12-05. Prerequisite: M06 accepted by owner on 2026-12-05.
 
 ## Read first
 
@@ -23,3 +23,5 @@ No manager automation or faction hierarchy.
 ## Handoff
 
 Update DEVELOPMENT_STATUS.md and CHANGELOG.md, record material decisions and any unverified items. Report files changed, commands/results, acceptance checklist, known defects and next action. Stop and request owner acceptance; do not start the next milestone. Next: M08, only after owner acceptance.
+
+Implementation handoff: `$env:CI='true'; npm run validate` passed on 2026-12-05: 49 unit/UI, 17 integration/persistence, 1 simulation and 11 Playwright E2E tests, plus lint, format, typecheck, build and deployment artifact checks. Headless Personnel viewport coverage includes 320px. Physical desktop/mobile smoke and coverage measurement were not performed. See [DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md) for scope, limitations and test details. Awaiting owner acceptance; M08 has not started.

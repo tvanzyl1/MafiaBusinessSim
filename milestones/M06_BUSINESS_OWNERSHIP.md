@@ -1,6 +1,6 @@
 # M06 — First operating businesses
 
-Status: not started. Prerequisite: M05 accepted by owner.
+Status: accepted by owner on 2026-12-05. Prerequisite: M05 accepted by owner on 2026-12-05.
 
 ## Read first
 
@@ -22,4 +22,4 @@ No full crew/manager logistics or dynamic AI. First playable release for owner r
 
 ## Handoff
 
-Update DEVELOPMENT_STATUS.md and CHANGELOG.md, record material decisions and any unverified items. Report files changed, commands/results, acceptance checklist, known defects and next action. Stop and request owner acceptance; do not start the next milestone. Next: M07, only after owner acceptance.
+Implementation and validation are complete; see [DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md) for actual checks, scope and unverified physical smoke. P24 contains provisional configurable tuning. Owner accepted M06 on 2026-12-05 and authorized M07.

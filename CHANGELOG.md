@@ -1,5 +1,17 @@
 # Changelog
 
+## M07 — Crew and logistics
+
+- Added persistent worker, driver and security recruitment, business assignment, daily payroll, arrears and dismissal.
+- Added condition and paid maintenance for owned vehicles, plus reserved own-driver/vehicle or external supply runs with finite supplier inventory, storage limits, cancellation and seeded delivery outcomes.
+- Added the Personnel view, vehicle maintenance controls and business supply logistics controls. Save schema 5 migrates schema 4 saves while preserving existing progress.
+
+## M08 — Events and police pressure (implementation pending acceptance)
+
+- Added a seeded declarative event system with 26 event definitions, eligibility cooldowns, bounded follow-up events, a decision inbox and city news.
+- Added abstract heat, investigations, temporary business closures, fictional legal/corruption options and difficulty-specific offline outcomes. Save schema 6 migrates schema 5 saves while preserving existing progress.
+- Added Messages, Intelligence and Legal views and coverage for event outcomes, difficulty rules, recovery and stale targets.
+
 ## Unreleased — M00 foundation
 
 - Added a strict TypeScript React/Vite project with Zustand, version metadata, relative hashed production assets and a small accessible VICE-NET shell.
@@ -33,6 +45,12 @@
 - Added the fixed 12-district San Palmera map, 24 named properties, three initially accessible districts, and map/list navigation.
 - Added validated property purchase and sale, tenant-preserving ownership transfer, leases, daily rent income and obligations, arrears recovery, refundable deposits and lease expiry.
 - Migrates M04 schema 2 saves to schema 3 while preserving the existing personal economy; added responsive and keyboard-accessible property UI with engine, migration, UI and E2E coverage.
+
+## Unreleased — M06 operating businesses
+
+- Added trading stalls, laundromats and pawn shops with eligible owned/leased premises, separate business cash, manual supply orders, stock use, price controls, simplified owner staffing, upgrades and business closure or sale.
+- Added deterministic hourly trading against finite district demand, operating costs and arrears, inventory/COGS and business P&L ledger entries, and automatic closure when a leased unit expires.
+- Migrates M05 schema 3 saves to schema 4; added lifecycle, demand, ledger, migration, responsive UI and save/reload integration coverage.
 
 ## Documentation baseline
 

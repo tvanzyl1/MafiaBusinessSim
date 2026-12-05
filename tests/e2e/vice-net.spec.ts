@@ -257,6 +257,28 @@ test("selects a district and leases an available property from the city market",
   ).toBe(true);
 });
 
+test("opens the business exchange on a narrow viewport", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Profile name").fill("Business Explorer");
+  await page.getByRole("button", { name: "Create local profile" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Welcome back, Business Explorer" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Businesses" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Business exchange" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/Buy or lease an accessible retail or commercial property/),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 800 });
+  const dimensions = await page.evaluate(() => ({
+    pageWidth: document.documentElement.scrollWidth,
+    viewportWidth: innerWidth,
+  }));
+  expect(dimensions.pageWidth).toBeLessThanOrEqual(dimensions.viewportWidth);
+});
+
 test("shows same-origin updates and saves before the reload", async ({
   page,
 }) => {
@@ -267,7 +289,7 @@ test("shows same-origin updates and saves before the reload", async ({
       body: JSON.stringify({
         appVersion: "0.2.0",
         buildId: "next-build",
-        schemaVersion: 3,
+        schemaVersion: 6,
       }),
     }),
   );
@@ -356,4 +378,25 @@ test("keeps the dashboard readable at required viewport widths and supports keyb
     "Banking",
   );
   await expect(page.getByLabel(/password/i)).toHaveCount(0);
+});
+
+test("opens the active Personnel app at desktop and phone widths", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Profile name").fill("Crew Layout");
+  await page.getByRole("button", { name: "Create local profile" }).click();
+  await page.getByRole("button", { name: "Personnel" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Crew and payroll" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Hire" }).first(),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 760 });
+  const dimensions = await page.evaluate(() => ({
+    pageWidth: document.documentElement.scrollWidth,
+    viewportWidth: innerWidth,
+  }));
+  expect(dimensions.pageWidth).toBeLessThanOrEqual(dimensions.viewportWidth);
 });

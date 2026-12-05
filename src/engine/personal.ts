@@ -415,6 +415,8 @@ function purchaseVehicle(
             definitionId: definition.id,
             purchasedMinute: state.clockMinute,
             cargoCapacityUnits: definition.cargoCapacityUnits,
+            condition: 100,
+            assignedOperationId: null,
           },
         ],
       },

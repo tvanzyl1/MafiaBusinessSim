@@ -3,14 +3,17 @@ import { validateState } from "../engine";
 import type { GameState } from "../engine";
 import { initializePersonalState } from "../engine/personal";
 import { initializeRealEstateState } from "../engine/realEstate";
+import { initializeBusinessState } from "../engine/businesses";
+import { initializeWorkforceState } from "../engine/workforce";
+import { initializeEventSystem } from "../engine/events";
 
 export const SAVE_FORMAT = "neon-syndicate-save";
-export const CURRENT_SCHEMA_VERSION = 3;
+export const CURRENT_SCHEMA_VERSION = 6;
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 
 export type SaveEnvelope = {
   format: typeof SAVE_FORMAT;
-  schemaVersion: 3;
+  schemaVersion: 6;
   contentVersion: string;
   gameVersion: string;
   buildId: string;
@@ -40,7 +43,7 @@ export function createEnvelope(input: {
   const envelope: SaveEnvelope = {
     format: SAVE_FORMAT,
     schemaVersion: CURRENT_SCHEMA_VERSION,
-    contentVersion: input.contentVersion ?? "3",
+    contentVersion: input.contentVersion ?? "6",
     gameVersion: __APP_VERSION__,
     buildId: __BUILD_ID__,
     profileId: input.profileId,
@@ -166,15 +169,217 @@ function migrateEnvelope(record: Record<string, unknown>): DecodeResult {
         typeof record.contentVersion === "string" ? record.contentVersion : "1",
       buildId: typeof record.buildId === "string" ? record.buildId : "pre-m00",
     };
-    return migrateLegacyToV3(migrated);
+    const toV3 = migrateLegacyToV3(migrated);
+    return toV3.ok
+      ? migrateV5ToV6(
+          migrateV4ToV5(
+            migrateV3ToV4(toV3.value as unknown as Record<string, unknown>),
+          ),
+        )
+      : toV3;
   }
-  if (record.schemaVersion === 1 && record.format === SAVE_FORMAT)
-    return migrateLegacyToV3(record);
-  if (record.schemaVersion === 2 && record.format === SAVE_FORMAT)
-    return migrateV2ToV3(record);
+  if (record.schemaVersion === 1 && record.format === SAVE_FORMAT) {
+    const toV3 = migrateLegacyToV3(record);
+    return toV3.ok
+      ? migrateV5ToV6(
+          migrateV4ToV5(
+            migrateV3ToV4(toV3.value as unknown as Record<string, unknown>),
+          ),
+        )
+      : toV3;
+  }
+  if (record.schemaVersion === 2 && record.format === SAVE_FORMAT) {
+    const toV3 = migrateV2ToV3(record);
+    return toV3.ok
+      ? migrateV5ToV6(
+          migrateV4ToV5(
+            migrateV3ToV4(toV3.value as unknown as Record<string, unknown>),
+          ),
+        )
+      : toV3;
+  }
+  if (record.schemaVersion === 3 && record.format === SAVE_FORMAT)
+    return migrateV5ToV6(migrateV4ToV5(migrateV3ToV4(record)));
+  if (record.schemaVersion === 4 && record.format === SAVE_FORMAT)
+    return migrateV5ToV6(
+      migrateV4ToV5({
+        ok: true,
+        value: record as unknown as SaveEnvelope,
+        migrated: false,
+      }),
+    );
+  if (record.schemaVersion === 5 && record.format === SAVE_FORMAT)
+    return migrateV5ToV6({
+      ok: true,
+      value: record as unknown as SaveEnvelope,
+      migrated: false,
+    });
   return {
     ok: false,
     error: "Save schema is newer or has no supported migration.",
+  };
+}
+
+function migrateV4ToV5(previous: DecodeResult): DecodeResult {
+  if (!previous.ok) return previous;
+  const record = previous.value as unknown as Record<string, unknown>;
+  if (!isRecord(record.gameState))
+    return { ok: false, error: "Save game state is missing." };
+  const legacy = record.gameState;
+  if (legacy.stateVersion !== 4 || !isRecord(legacy.accounts))
+    return { ok: false, error: "M06 game state cannot migrate to M07." };
+  const accounts = { ...legacy.accounts };
+  for (const id of [
+    "account.player.payroll_arrears",
+    "account.expense.payroll",
+    "account.expense.external_delivery",
+    "account.expense.supply_loss",
+    "account.expense.vehicle_maintenance",
+  ]) {
+    if (!(id in accounts))
+      accounts[id] = { id, currency: "USD", balanceCents: 0 };
+  }
+  const businesses =
+    isRecord(legacy.businessState) &&
+    Array.isArray(legacy.businessState.businesses)
+      ? legacy.businessState.businesses.map((item) =>
+          isRecord(item)
+            ? {
+                ...item,
+                assignedEmployeeIds: [],
+                inboundUnits: 0,
+                inboundCostCents: 0,
+              }
+            : item,
+        )
+      : [];
+  const personal = isRecord(legacy.personal)
+    ? {
+        ...legacy.personal,
+        vehicles: Array.isArray(legacy.personal.vehicles)
+          ? legacy.personal.vehicles.map((item) =>
+              isRecord(item)
+                ? { ...item, condition: 100, assignedOperationId: null }
+                : item,
+            )
+          : [],
+      }
+    : legacy.personal;
+  const gameState = {
+    ...legacy,
+    stateVersion: 5,
+    accounts,
+    personal,
+    businessState: isRecord(legacy.businessState)
+      ? { ...legacy.businessState, businesses }
+      : initializeBusinessState(),
+    workforceState: initializeWorkforceState(),
+  };
+  return {
+    ok: true,
+    value: {
+      ...record,
+      schemaVersion: 5,
+      contentVersion: "5",
+      gameState,
+    } as unknown as SaveEnvelope,
+    migrated: true,
+  };
+}
+
+function migrateV5ToV6(previous: DecodeResult): DecodeResult {
+  if (!previous.ok) return previous;
+  const record = previous.value as unknown as Record<string, unknown>;
+  if (!isRecord(record.gameState))
+    return { ok: false, error: "Save game state is missing." };
+  const legacy = record.gameState;
+  if (
+    legacy.stateVersion !== 5 ||
+    !isRecord(legacy.accounts) ||
+    !Array.isArray(legacy.scheduledTasks) ||
+    !Number.isSafeInteger(legacy.nextId) ||
+    !Number.isSafeInteger(legacy.clockMinute)
+  )
+    return { ok: false, error: "M07 game state cannot migrate to M08." };
+  const accounts = { ...legacy.accounts };
+  if (!("account.expense.event_resolution" in accounts))
+    accounts["account.expense.event_resolution"] = {
+      id: "account.expense.event_resolution",
+      currency: "USD",
+      balanceCents: 0,
+    };
+  const runtime = initializeEventSystem(
+    Number(legacy.clockMinute),
+    Number(legacy.nextId),
+  );
+  const previousTasks = (legacy.scheduledTasks as unknown[]).filter(
+    (task) =>
+      !isRecord(task) ||
+      ![
+        "event_check",
+        "event_deadline",
+        "heat_recovery",
+        "police_closure_end",
+      ].includes(String(task.kind)),
+  );
+  const gameState = {
+    ...legacy,
+    stateVersion: 6,
+    accounts,
+    nextId: runtime.nextId,
+    scheduledTasks: [...previousTasks, ...runtime.scheduledTasks],
+    eventSystem: runtime.eventSystem,
+  };
+  return {
+    ok: true,
+    value: {
+      ...record,
+      schemaVersion: 6,
+      contentVersion: "6",
+      gameState,
+    } as unknown as SaveEnvelope,
+    migrated: true,
+  };
+}
+
+function migrateV3ToV4(record: Record<string, unknown>): DecodeResult {
+  if (!isRecord(record.gameState))
+    return { ok: false, error: "Save game state is missing." };
+  const legacy = record.gameState;
+  if (
+    legacy.stateVersion !== 3 ||
+    !isRecord(legacy.accounts) ||
+    !Array.isArray(legacy.scheduledTasks)
+  )
+    return { ok: false, error: "M05 game state cannot migrate to M06." };
+  const accounts = { ...legacy.accounts };
+  for (const id of [
+    "account.asset.business_equipment",
+    "account.asset.business_inventory",
+    "account.expense.business_revenue",
+    "account.expense.business_cogs",
+    "account.expense.business_operating",
+    "account.expense.business_closure",
+    "account.player.business_arrears",
+  ]) {
+    if (!(id in accounts))
+      accounts[id] = { id, currency: "USD", balanceCents: 0 };
+  }
+  const gameState = {
+    ...legacy,
+    stateVersion: 4,
+    accounts,
+    businessState: initializeBusinessState(),
+  };
+  return {
+    ok: true,
+    value: {
+      ...record,
+      schemaVersion: 4,
+      contentVersion: "4",
+      gameState,
+    } as unknown as SaveEnvelope,
+    migrated: true,
   };
 }
 

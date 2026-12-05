@@ -63,6 +63,24 @@ describe("VICE-NET profiles and shell", () => {
     expect(
       screen.getByRole("heading", { name: "Southside Market Stall" }),
     ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Businesses" }));
+    expect(
+      screen.getByRole("heading", { name: "Business exchange" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Buy or lease an accessible/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Messages" }));
+    expect(
+      screen.getByRole("heading", { name: "Decision inbox" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("No decisions waiting")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Intelligence" }));
+    expect(
+      screen.getByRole("heading", { name: "Pressure and attention" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Legal" }));
+    expect(
+      screen.getByRole("heading", { name: "Legal desk" }),
+    ).toBeInTheDocument();
     expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument();
   });
 
@@ -113,5 +131,21 @@ describe("VICE-NET profiles and shell", () => {
     expect(
       screen.getByRole("heading", { name: "Choose your profile" }),
     ).toBeInTheDocument();
+  });
+
+  it("opens Personnel and hires a candidate through a committed command", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText("Profile name"), "Crew Owner");
+    await user.click(
+      screen.getByRole("button", { name: "Create local profile" }),
+    );
+    await screen.findByRole("heading", { name: "Welcome back, Crew Owner" });
+    await user.click(screen.getByRole("button", { name: "Personnel" }));
+    expect(
+      await screen.findByRole("heading", { name: "Crew and payroll" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getAllByRole("button", { name: "Hire" })[0]!);
+    expect(await screen.findByText(/Maria Ortiz/)).toBeInTheDocument();
   });
 });

@@ -6,6 +6,9 @@ export type * from "./types";
 import { advanceTime, scheduleCredit, transfer } from "./commands";
 import { executePersonalCommand } from "./personal";
 import { executePropertyCommand } from "./realEstate";
+import { executeBusinessCommand } from "./businesses";
+import { executeWorkforceCommand } from "./workforce";
+import { executeEventCommand } from "./events";
 import { validateState } from "./validate";
 import type {
   GameState,
@@ -14,10 +17,19 @@ import type {
   TransferCommand,
   PersonalCommand,
   PropertyCommand,
+  BusinessCommand,
+  WorkforceCommand,
+  EventCommand,
 } from "./types";
 
 export type Command =
-  TransferCommand | ScheduleCreditCommand | PersonalCommand | PropertyCommand;
+  | TransferCommand
+  | ScheduleCreditCommand
+  | PersonalCommand
+  | PropertyCommand
+  | BusinessCommand
+  | WorkforceCommand
+  | EventCommand;
 
 export function execute(state: GameState, command: Command): Result<GameState> {
   const current = validateState(state);
@@ -29,22 +41,47 @@ export function execute(state: GameState, command: Command): Result<GameState> {
         ? scheduleCredit(state, command)
         : isPropertyCommand(command)
           ? executePropertyCommand(state, command)
-          : executePersonalCommand(state, command);
+          : isBusinessCommand(command)
+            ? executeBusinessCommand(state, command)
+            : isWorkforceCommand(command)
+              ? executeWorkforceCommand(state, command)
+              : isEventCommand(command)
+                ? executeEventCommand(state, command)
+                : executePersonalCommand(state, command);
   if (!result.ok) return result;
   const valid = validateState(result.value);
   return valid.ok ? result : { ok: false, error: valid.error };
 }
 
+function isWorkforceCommand(command: Command): command is WorkforceCommand {
+  return [
+    "recruitEmployee",
+    "assignEmployee",
+    "dismissEmployee",
+    "payPayrollArrears",
+    "maintainVehicle",
+    "startSupplyRun",
+    "cancelSupplyRun",
+  ].includes(command.type);
+}
+
 export function advance(
   state: GameState,
   targetMinute: number,
+  options: { offline?: boolean } = {},
 ): Result<GameState> {
   const current = validateState(state);
   if (!current.ok) return current;
-  const result = advanceTime(state, targetMinute);
+  const result = advanceTime(state, targetMinute, options);
   if (!result.ok) return result;
   const valid = validateState(result.value);
   return valid.ok ? result : { ok: false, error: valid.error };
+}
+
+function isEventCommand(command: Command): command is EventCommand {
+  return (
+    command.type === "resolveEvent" || command.type === "resolveInvestigation"
+  );
 }
 
 export function canonicalState(state: GameState): string {
@@ -58,4 +95,19 @@ function isPropertyCommand(command: Command): command is PropertyCommand {
     command.type === "leaseProperty" ||
     command.type === "payPropertyArrears"
   );
+}
+
+function isBusinessCommand(command: Command): command is BusinessCommand {
+  return [
+    "establishBusiness",
+    "purchaseBusinessSupply",
+    "fundBusiness",
+    "setBusinessPrice",
+    "setBusinessOpen",
+    "setBusinessStaffing",
+    "upgradeBusiness",
+    "closeBusiness",
+    "payBusinessArrears",
+    "sellBusiness",
+  ].includes(command.type);
 }

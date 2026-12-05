@@ -7,6 +7,7 @@ import {
   PROPERTY_RESALE_BPS,
 } from "../content/city";
 import { recordLedgerTransaction } from "./ledger";
+import { closeBusinessesForLeaseEnd } from "./businesses";
 import type {
   DomainError,
   GameState,
@@ -202,34 +203,32 @@ export function settlePropertyRentTask(
     draft = depositSettlement.value.state;
     leaseArrears = depositSettlement.value.leaseArrears;
     totalArrears = depositSettlement.value.totalArrears;
-    return {
-      ok: true,
-      value: {
-        ...draft,
-        revision: state.revision + 1,
-        realEstate: {
-          ...draft.realEstate,
-          arrearsCents: totalArrears,
-          leases: draft.realEstate.leases.map((entry) =>
-            entry.leaseId === lease.leaseId
-              ? {
-                  ...entry,
-                  status: "ended",
-                  nextRentMinute: task.dueMinute,
-                  depositHeldCents: 0,
-                  arrearsCents: leaseArrears,
-                }
-              : entry,
-          ),
-          properties: draft.realEstate.properties.map((entry) =>
-            entry.propertyId === lease.propertyId &&
-            entry.ownerId !== state.playerId
-              ? { ...entry, forSale: true, forLease: true }
-              : entry,
-          ),
-        },
+    const ended: GameState = {
+      ...draft,
+      revision: state.revision + 1,
+      realEstate: {
+        ...draft.realEstate,
+        arrearsCents: totalArrears,
+        leases: draft.realEstate.leases.map((entry) =>
+          entry.leaseId === lease.leaseId
+            ? {
+                ...entry,
+                status: "ended",
+                nextRentMinute: task.dueMinute,
+                depositHeldCents: 0,
+                arrearsCents: leaseArrears,
+              }
+            : entry,
+        ),
+        properties: draft.realEstate.properties.map((entry) =>
+          entry.propertyId === lease.propertyId &&
+          entry.ownerId !== state.playerId
+            ? { ...entry, forSale: true, forLease: true }
+            : entry,
+        ),
       },
     };
+    return closeBusinessesForLeaseEnd(ended, lease.propertyId, task.dueMinute);
   }
 
   const nextRentMinute = task.dueMinute + MINUTES_PER_DAY;
@@ -344,6 +343,17 @@ function sellProperty(
   const property = state.realEstate.properties.find(
     (entry) => entry.propertyId === command.propertyId,
   );
+  if (
+    state.businessState.businesses.some(
+      (business) =>
+        business.propertyId === command.propertyId &&
+        business.status === "active",
+    )
+  )
+    return failure(
+      "INVALID_PROPERTY",
+      "Close the active business before selling its property.",
+    );
   if (!property || property.ownerId !== state.playerId)
     return failure("INVALID_PROPERTY", "Only a property you own can be sold.");
   if (!Number.isSafeInteger(property.bookValueCents * PROPERTY_RESALE_BPS))

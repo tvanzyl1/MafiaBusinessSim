@@ -45,7 +45,9 @@ export function reconcileProgress(input: {
       value: { gameState: input.gameState, clock: report.clock, report },
     };
   }
-  const advanced = advance(input.gameState, targetMinute);
+  const advanced = advance(input.gameState, targetMinute, {
+    offline: report.isOfflineGap,
+  });
   if (!advanced.ok) return advanced;
   return {
     ok: true,

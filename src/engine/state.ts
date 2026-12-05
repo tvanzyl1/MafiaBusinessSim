@@ -1,6 +1,8 @@
 import { createRng } from "./rng";
 import { initializePersonalState } from "./personal";
 import { initializeRealEstateState } from "./realEstate";
+import { initializeWorkforceState } from "./workforce";
+import { initializeEventSystem } from "./events";
 import type { GameDifficulty, GameState, Result } from "./types";
 
 export function createInitialState(options: {
@@ -80,6 +82,71 @@ export function createInitialState(options: {
       currency: "USD" as const,
       balanceCents: 0,
     },
+    "account.asset.business_equipment": {
+      id: "account.asset.business_equipment",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
+    "account.asset.business_inventory": {
+      id: "account.asset.business_inventory",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
+    "account.expense.business_revenue": {
+      id: "account.expense.business_revenue",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
+    "account.expense.business_cogs": {
+      id: "account.expense.business_cogs",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
+    "account.expense.business_operating": {
+      id: "account.expense.business_operating",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
+    "account.expense.business_closure": {
+      id: "account.expense.business_closure",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
+    "account.player.business_arrears": {
+      id: "account.player.business_arrears",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
+    "account.player.payroll_arrears": {
+      id: "account.player.payroll_arrears",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
+    "account.expense.payroll": {
+      id: "account.expense.payroll",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
+    "account.expense.external_delivery": {
+      id: "account.expense.external_delivery",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
+    "account.expense.supply_loss": {
+      id: "account.expense.supply_loss",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
+    "account.expense.vehicle_maintenance": {
+      id: "account.expense.vehicle_maintenance",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
+    "account.expense.event_resolution": {
+      id: "account.expense.event_resolution",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
   };
 
   const personal = initializePersonalState({
@@ -93,16 +160,17 @@ export function createInitialState(options: {
     clockMinute: 0,
     nextId: personal.nextId,
   });
+  const eventRuntime = initializeEventSystem(0, realEstate.nextId);
 
   return {
     ok: true,
     value: {
-      stateVersion: 3,
+      stateVersion: 6,
       revision: 0,
       clockMinute: 0,
       playerId,
       rng: personal.rng,
-      nextId: realEstate.nextId,
+      nextId: eventRuntime.nextId,
       accounts,
       journal: [
         {
@@ -123,9 +191,17 @@ export function createInitialState(options: {
       scheduledTasks: [
         ...personal.scheduledTasks,
         ...realEstate.scheduledTasks,
+        ...eventRuntime.scheduledTasks,
       ],
       personal: personal.personal,
       realEstate: realEstate.realEstate,
+      businessState: {
+        businesses: [],
+        nextBusinessNumber: 1,
+        totalArrearsCents: 0,
+      },
+      workforceState: initializeWorkforceState(),
+      eventSystem: eventRuntime.eventSystem,
     },
   };
 }

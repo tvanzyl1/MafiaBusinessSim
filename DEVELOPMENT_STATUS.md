@@ -1,17 +1,17 @@
 # Development status
 
-Status: M05 implemented and validated; awaiting owner acceptance.
-Active milestone: M05. Accepted milestones: M00, M01, M02, M03, M04.
+Status: M08 implemented and validated; awaiting owner acceptance.
+Active milestone: M08. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M07.
 
-| Item                                   | Status                                                                                                      |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Game concept and confirmed decisions   | Documented                                                                                                  |
-| Provisional tuning and design defaults | Documented; not playtested                                                                                  |
-| Repository/tooling                     | Implemented: Node 24 pin, npm lockfile, strict TypeScript, React/Vite/Zustand, lint/format and test scripts |
-| Simulation and UI                      | M01 deterministic engine; M04 personal economy; M05 fixed city map, property market and lease lifecycle    |
-| Saves/migrations                       | M02 local versioned slots; M04 schema 1→2 and M05 schema 2→3 migrations preserve existing balances         |
-| CI and deployment                      | CI validation and manual Pages artifact workflow configured; no deployment                                  |
-| Automated tests                        | M05 full validation passes: 32 unit/UI, 14 integration, 1 simulation and 9 E2E tests                        |
+| Item                                   | Status                                                                                                       |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Game concept and confirmed decisions   | Documented                                                                                                   |
+| Provisional tuning and design defaults | Documented; not playtested                                                                                   |
+| Repository/tooling                     | Implemented: Node 24 pin, npm lockfile, strict TypeScript, React/Vite/Zustand, lint/format and test scripts  |
+| Simulation and UI                      | M01 deterministic engine; M04 personal economy; M05 city/property market; M06 businesses; M07 crew/logistics; M08 events and police pressure |
+| Saves/migrations                       | M02 local versioned slots; M04 schema 1→2 through M08 schema 5→6                                                                     |
+| CI and deployment                      | CI validation and manual Pages artifact workflow configured; no deployment                                   |
+| Automated tests                        | M08 `npm run validate` passed: 60 unit/UI, 19 integration, 1 simulation and 11 E2E tests                                               |
 
 ## M00 handoff — 2026-12-04
 
@@ -121,6 +121,10 @@ Actual verification:
 
 Owner accepted M04 on 2026-12-05 and authorized progression to M05.
 
+## M04 acceptance — 2026-12-05
+
+Owner accepted M04 and authorized progression to M05.
+
 ## M05 implementation handoff — 2026-12-05
 
 Implemented an original fixed 12-district city map with three initially accessible districts, 24 named parcels across four property types, and static initial owners. Added accessible map and property-market screens; validated purchase, sale, leasing, occupancy, daily rent, arrears, refundable deposits, lease expiry and tenant preservation on sale. Save schema 2 migrates to schema 3 while preserving M04 profile, clock, cash and personal-economy state. M05 does not add rivals, influence or construction.
@@ -136,11 +140,65 @@ Actual checks:
 
 Manual desktop/mobile browser and physical-device smoke were not performed. Responsive widths, keyboard interaction and the property journey were checked headlessly in Playwright only. Coverage was not measured. No known failing checks remain. P23 property counts, starting access, lease length/deposit and resale rate are configurable provisional defaults awaiting later balance review; they have not been promoted to confirmed design.
 
-Acceptance: pending owner review. Do not begin M06 until M05 is explicitly accepted.
+Acceptance: owner accepted M05 on 2026-12-05 and authorized progression to M06.
 
-## M04 acceptance — 2026-12-05
+## M05 acceptance — 2026-12-05
 
-Owner accepted M04 and authorized progression to M05.
+Owner accepted M05 and authorized progression to M06.
+
+## M06 implementation handoff — 2026-12-05
+
+Implemented trading stalls, laundromats and pawn shops on eligible player-owned or leased premises; separate business cash accounts; manual stock purchases; owner-operated staffing controls; opening hours and prices; capacity upgrades; hourly demand allocation; operating costs and arrears; per-business sales/COGS/profit reports; closure and sale. A leased-unit expiry closes its active business and settles remaining stock/equipment through the ledger. Save schema 3 migrates to schema 4 with empty business state and preserved M05 progress. Full crew, logistics and dynamic AI remain out of scope.
+
+Files added: `src/content/business.ts`, `src/engine/businesses.ts`, `src/ui/BusinessApps.tsx`, `tests/unit/business.test.ts`, `tests/integration/business.test.ts`. Updated: engine types/state/commands/scheduler/validation; M05 lease expiry and property sale safeguards; schema migration and metadata; app navigation and styles; persistence, UI, integration and E2E tests; test traceability; `README.md`, `CHANGELOG.md`, `docs/24_DECISION_REGISTER.md`, this file and M05/M06 briefs.
+
+Actual checks:
+
+- `$env:CI='true'; npm run validate` — exit 0. ESLint, Prettier, TypeScript typecheck, 39 unit/UI tests, 16 integration tests, 1 simulation test, production build, deployment artifact check and all 10 Playwright E2E tests passed; the Playwright process exited cleanly.
+- Business tests cover content validation; earn→lease→fit-out→fund→stock→hourly trade→schema 4 save/reload; finite shared demand; stock depletion; midnight operating costs and arrears; insufficient funds; property sale blocking; equipment/inventory sale accounting; and lease expiry closure. M05 schema 3 migration preserves existing state and initializes empty business records.
+- Playwright checked business navigation and the 320px layout. No physical desktop/mobile browser or device smoke was performed. Automated viewport and keyboard checks are headless only. Coverage was not measured.
+- `git diff --check` — exit 0; Git may report line-ending conversion warnings for modified files.
+
+P24 records configurable provisional fit-out, demand, pricing, staffing, cost, upgrade and equipment-resale values for later M15 review; these are not confirmed balance decisions. No known failing checks remain.
+
+Acceptance: owner accepted M06 on 2026-12-05 and authorized progression to M07.
+
+## M06 acceptance — 2026-12-05
+
+Owner accepted M06 and authorized progression to M07.
+
+## M07 implementation handoff
+
+Implemented persistent workers, drivers and security staff; business assignments; daily payroll with unpaid wage arrears and recovery after dismissal; worker capacity contributions; vehicle condition and paid maintenance; finite supplier stock and business storage limits; own-driver/vehicle and external delivery runs; reservations, cancellation/refunds, delays, partial/lost delivery accounting and exact-once completion. Lease-expiring businesses cannot be left with stranded inbound operations. Save schema 4 migrates to schema 5 while preserving prior cash, property, business, vehicle and clock state. Manager automation and faction hierarchy remain out of scope.
+
+Files added: `src/content/workforce.ts`, `src/engine/workforce.ts`, `tests/unit/workforce.test.ts`. Updated: engine state/types/validation/commands/scheduler; business and personal vehicle systems; M06 business UI plus Personnel and Garage views; schema migration and app metadata; unit, integration, persistence, UI and E2E tests; SIM traceability; `README.md`, `CHANGELOG.md`, `docs/24_DECISION_REGISTER.md`, this file and the M07 brief.
+
+Actual checks:
+
+- `$env:CI='true'; npm run validate` — exit 0. ESLint, formatting, typecheck, 49 unit/UI tests, 18 integration/persistence tests, 1 simulation test, production build, relative-path deployment check and all 11 Playwright E2E tests passed; the runner exited cleanly.
+- M07 tests cover hiring and role double booking, payroll posting and unpaid payroll after dismissal, arrears repayment, over-capacity rejection, own driver/vehicle reservations, concurrent double-booking rejection, external supply arrival, cancellation/refund and supplier-stock restoration, partial/lost/delayed fixtures, exact-once settlement, vehicle maintenance validation, M06 save migration to schema 5 and pending-run completion after save reload/virtual offline time.
+- Playwright checked Personnel at desktop and 320px headless viewport widths; physical desktop/mobile browser and device smoke was not performed. Coverage was not measured.
+- `git diff --check` — exit 0; Git reported only its existing LF-to-CRLF working-copy warnings.
+
+P25 records provisional configurable salaries, capacity, stock, fees, delivery time/outcomes and maintenance values for later balance review. No known failing automated checks remain. M07 was accepted by the owner on 2026-12-05.
+
+## M07 acceptance — 2026-12-05
+
+Owner accepted M07 and authorized progression to M08.
+
+## M08 implementation handoff
+
+Delivered: 26 declarative event definitions, seeded daily eligibility and cooldowns, bounded chains, decision inbox and news, abstract supply incidents, bounded heat and recovery, investigations, temporary closures, fictional counsel/cooperate/contest decisions, and difficulty-specific offline handling. Added Messages, Intelligence and Legal views and schema 5→6 migration. Provisional tuning is recorded as P26; it remains unconfirmed. No tactical gameplay or full politics system was added.
+
+Files added: `src/content/events.ts`, `src/engine/events.ts`, `src/ui/EventApps.tsx`, `tests/unit/events.test.ts`. Updated: game state, scheduler, command routing, business suspension, offline reconciliation, save schema/migration and app metadata; UI and event styles; event, simulation, migration, UI and integration coverage; SIM traceability; `README.md`, `CHANGELOG.md`, `docs/24_DECISION_REGISTER.md`, this file and the M08 brief.
+
+Actual checks:
+
+- `$env:CI='true'; npm run validate` — exit 0. Lint, format, typecheck, 60 unit/UI tests, 19 integration tests, 1 deterministic simulation, production build, deployment artifact checks and 11 Playwright E2E tests passed.
+- Event tests cover 26 validated definitions; one-time settlement and duplicate rejection; atomic insufficient-funds rejection; missing-target cancellation; chain bounds and cooldowns; no reroll during resolution; routine offline settlement; Casual/Standard deferral; Ruthless deadlines; Hardcore defaults with recurrence; heat recovery; closure expiry; and another active business continuing to trade.
+- Save tests cover schema 5→6 migration; UI tests cover Messages, Intelligence and Legal navigation. `git diff --check` passed with only Git's LF/CRLF conversion warnings.
+
+Manual desktop/mobile interaction and physical-device checks were not performed. Playwright ran headless; UI test coverage is automated. Coverage instrumentation was not run. No known failing checks or blockers remain. M08 awaits owner acceptance; do not start M09 before approval.
 
 ## Update after each milestone
 
