@@ -81,6 +81,7 @@ export function initializePersonalState(input: {
   return {
     personal: {
       playerName,
+      streetReputation: 0,
       difficulty: input.difficulty,
       housingId: "housing.southside-apartment",
       arrearsCents: 0,
@@ -171,6 +172,10 @@ export function settleOperationTask(
       rng,
       personal: {
         ...result.value.personal,
+        streetReputation: Math.min(
+          100,
+          result.value.personal.streetReputation + 2,
+        ),
         contacts,
         operations: result.value.personal.operations.map((entry) =>
           entry.operationId === operation.operationId

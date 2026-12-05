@@ -6,11 +6,16 @@
 - Added condition and paid maintenance for owned vehicles, plus reserved own-driver/vehicle or external supply runs with finite supplier inventory, storage limits, cancellation and seeded delivery outcomes.
 - Added the Personnel view, vehicle maintenance controls and business supply logistics controls. Save schema 5 migrates schema 4 saves while preserving existing progress.
 
-## M08 — Events and police pressure (implementation pending acceptance)
+## M08 — Events and police pressure
 
 - Added a seeded declarative event system with 26 event definitions, eligibility cooldowns, bounded follow-up events, a decision inbox and city news.
 - Added abstract heat, investigations, temporary business closures, fictional legal/corruption options and difficulty-specific offline outcomes. Save schema 6 migrates schema 5 saves while preserving existing progress.
 - Added Messages, Intelligence and Legal views and coverage for event outcomes, difficulty rules, recovery and stale targets.
+
+## M09 — Organizations and membership (awaiting owner acceptance)
+
+- Added four fixed factions with separately accounted headquarters and treasuries, formal membership and departure, player-founded organizations, rank standing, permissions and district assignments.
+- Added organization transfers to the balanced ledger, founding requirements and reputation progress, an Organization app and schema 6→7 migration.
 
 ## Unreleased — M00 foundation
 

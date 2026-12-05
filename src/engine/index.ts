@@ -9,6 +9,7 @@ import { executePropertyCommand } from "./realEstate";
 import { executeBusinessCommand } from "./businesses";
 import { executeWorkforceCommand } from "./workforce";
 import { executeEventCommand } from "./events";
+import { executeOrganizationCommand } from "./organizations";
 import { validateState } from "./validate";
 import type {
   GameState,
@@ -20,6 +21,7 @@ import type {
   BusinessCommand,
   WorkforceCommand,
   EventCommand,
+  OrganizationCommand,
 } from "./types";
 
 export type Command =
@@ -29,7 +31,8 @@ export type Command =
   | PropertyCommand
   | BusinessCommand
   | WorkforceCommand
-  | EventCommand;
+  | EventCommand
+  | OrganizationCommand;
 
 export function execute(state: GameState, command: Command): Result<GameState> {
   const current = validateState(state);
@@ -47,7 +50,9 @@ export function execute(state: GameState, command: Command): Result<GameState> {
               ? executeWorkforceCommand(state, command)
               : isEventCommand(command)
                 ? executeEventCommand(state, command)
-                : executePersonalCommand(state, command);
+                : isOrganizationCommand(command)
+                  ? executeOrganizationCommand(state, command)
+                  : executePersonalCommand(state, command);
   if (!result.ok) return result;
   const valid = validateState(result.value);
   return valid.ok ? result : { ok: false, error: valid.error };
@@ -82,6 +87,21 @@ function isEventCommand(command: Command): command is EventCommand {
   return (
     command.type === "resolveEvent" || command.type === "resolveInvestigation"
   );
+}
+
+function isOrganizationCommand(
+  command: Command,
+): command is OrganizationCommand {
+  return [
+    "joinOrganization",
+    "leaveOrganization",
+    "foundOrganization",
+    "recruitOrganizationMember",
+    "assignOrganizationMember",
+    "promoteOrganizationMember",
+    "promotePlayerMembership",
+    "transferOrganizationFunds",
+  ].includes(command.type);
 }
 
 export function canonicalState(state: GameState): string {

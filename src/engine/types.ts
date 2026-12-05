@@ -49,7 +49,8 @@ export type JournalTransaction = {
     | "supply_run_loss"
     | "external_delivery_fee"
     | "event_resolution"
-    | "police_fine";
+    | "police_fine"
+    | "organization_transfer";
   requestId: string;
   postings: Posting[];
 };
@@ -196,6 +197,53 @@ export type EventSystemState = {
   nextCaseNumber: number;
 };
 
+export type OrganizationRank =
+  | "associate"
+  | "member"
+  | "soldier"
+  | "captain"
+  | "lieutenant"
+  | "underboss"
+  | "boss";
+export type OrganizationPermission =
+  "invite" | "assign" | "promote" | "treasury";
+export type OrganizationInstance = {
+  organizationId: string;
+  definitionId: string | null;
+  name: string;
+  kind: "faction" | "player_founded";
+  status: "active" | "dissolved";
+  createdMinute: number;
+  leaderMemberId: string;
+  basePropertyId: string | null;
+  treasuryAccountId: string;
+  propertyAssetAccountId: string;
+};
+export type OrganizationMember = {
+  memberId: string;
+  organizationId: string;
+  personId: string;
+  displayName: string;
+  rank: OrganizationRank;
+  status: "active" | "left";
+  joinedMinute: number;
+  leftMinute: number | null;
+  permissions: OrganizationPermission[];
+  assignedDistrictId: string | null;
+};
+export type OrganizationRelationship = {
+  organizationId: string;
+  personId: string;
+  score: number;
+};
+export type OrganizationState = {
+  organizations: OrganizationInstance[];
+  members: OrganizationMember[];
+  relationships: OrganizationRelationship[];
+  nextOrganizationNumber: number;
+  nextMemberNumber: number;
+};
+
 export type BusinessInstance = {
   businessId: string;
   definitionId: string;
@@ -313,6 +361,7 @@ export type VehicleInstance = {
 
 export type PersonalState = {
   playerName: string;
+  streetReputation: number;
   difficulty: GameDifficulty;
   housingId: "housing.southside-apartment" | "housing.motel";
   arrearsCents: number;
@@ -353,7 +402,7 @@ export type RealEstateState = {
 };
 
 export type GameState = {
-  stateVersion: 6;
+  stateVersion: 7;
   revision: number;
   clockMinute: number;
   playerId: string;
@@ -368,6 +417,7 @@ export type GameState = {
   businessState: BusinessState;
   workforceState: WorkforceState;
   eventSystem: EventSystemState;
+  organizationState: OrganizationState;
 };
 
 export type DomainErrorCode =
@@ -615,6 +665,63 @@ export type ResolveInvestigationCommand = {
   choice: "counsel" | "cooperate" | "contest";
 };
 export type EventCommand = ResolveEventCommand | ResolveInvestigationCommand;
+
+export type JoinOrganizationCommand = {
+  type: "joinOrganization";
+  requestId: string;
+  organizationId: string;
+};
+export type LeaveOrganizationCommand = {
+  type: "leaveOrganization";
+  requestId: string;
+};
+export type FoundOrganizationCommand = {
+  type: "foundOrganization";
+  requestId: string;
+  name: string;
+  basePropertyId: string;
+  recruitContactId: string;
+};
+export type RecruitOrganizationMemberCommand = {
+  type: "recruitOrganizationMember";
+  requestId: string;
+  organizationId: string;
+  contactId: string;
+};
+export type AssignOrganizationMemberCommand = {
+  type: "assignOrganizationMember";
+  requestId: string;
+  organizationId: string;
+  memberId: string;
+  districtId: string | null;
+};
+export type PromoteOrganizationMemberCommand = {
+  type: "promoteOrganizationMember";
+  requestId: string;
+  organizationId: string;
+  memberId: string;
+};
+export type PromotePlayerMembershipCommand = {
+  type: "promotePlayerMembership";
+  requestId: string;
+  organizationId: string;
+};
+export type TransferOrganizationFundsCommand = {
+  type: "transferOrganizationFunds";
+  requestId: string;
+  organizationId: string;
+  amountCents: number;
+  direction: "to_organization" | "to_player";
+};
+export type OrganizationCommand =
+  | JoinOrganizationCommand
+  | LeaveOrganizationCommand
+  | FoundOrganizationCommand
+  | RecruitOrganizationMemberCommand
+  | AssignOrganizationMemberCommand
+  | PromoteOrganizationMemberCommand
+  | PromotePlayerMembershipCommand
+  | TransferOrganizationFundsCommand;
 
 export type PersonalCommand =
   | StartJobCommand

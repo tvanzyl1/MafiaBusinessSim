@@ -23,7 +23,7 @@ if (!assetNames.some((name) => /^index-[\w-]+\.css$/.test(name))) {
 if (
   !/^\d+\.\d+\.\d+$/.test(version.appVersion) ||
   !version.buildId ||
-  version.schemaVersion !== 6
+  version.schemaVersion !== 7
 ) {
   throw new Error(
     "version.json must contain valid app, build and schema versions.",

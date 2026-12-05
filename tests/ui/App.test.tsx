@@ -32,7 +32,7 @@ describe("VICE-NET profiles and shell", () => {
     });
   });
 
-  it("creates a local profile, opens the dashboard, and provides locked app placeholders", async () => {
+  it("creates a local profile and opens implemented VICE-NET apps", async () => {
     const user = userEvent.setup();
     render(<App />);
     await user.type(screen.getByLabelText("Profile name"), "Mia Chen");
@@ -80,6 +80,25 @@ describe("VICE-NET profiles and shell", () => {
     await user.click(screen.getByRole("button", { name: "Legal" }));
     expect(
       screen.getByRole("heading", { name: "Legal desk" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Organization" }));
+    expect(
+      screen.getByRole("heading", { name: "Organizations and affiliations" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Join a major faction" }),
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getAllByRole("button", { name: "Join faction" })[0]!,
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Moretti Family" }),
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: "Leave organization" }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Join a major faction" }),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument();
   });

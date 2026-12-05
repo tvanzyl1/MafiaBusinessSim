@@ -1,7 +1,7 @@
 # Development status
 
-Status: M08 implemented and validated; awaiting owner acceptance.
-Active milestone: M08. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M07.
+Status: M09 implementation complete; awaiting owner acceptance.
+Active milestone: M09. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M07, M08.
 
 | Item                                   | Status                                                                                                       |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -9,9 +9,9 @@ Active milestone: M08. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M
 | Provisional tuning and design defaults | Documented; not playtested                                                                                   |
 | Repository/tooling                     | Implemented: Node 24 pin, npm lockfile, strict TypeScript, React/Vite/Zustand, lint/format and test scripts  |
 | Simulation and UI                      | M01 deterministic engine; M04 personal economy; M05 city/property market; M06 businesses; M07 crew/logistics; M08 events and police pressure |
-| Saves/migrations                       | M02 local versioned slots; M04 schema 1→2 through M08 schema 5→6                                                                     |
+| Saves/migrations                       | M02 local versioned slots; M04 schema 1→2 through M08 schema 5→6 and M09 schema 6→7                                                 |
 | CI and deployment                      | CI validation and manual Pages artifact workflow configured; no deployment                                   |
-| Automated tests                        | M08 `npm run validate` passed: 60 unit/UI, 19 integration, 1 simulation and 11 E2E tests                                               |
+| Automated tests                        | M09 npm run validate passed: 67 unit/UI, 20 integration, 1 simulation and 11 E2E tests                                     |
 
 ## M00 handoff — 2026-12-04
 
@@ -198,7 +198,26 @@ Actual checks:
 - Event tests cover 26 validated definitions; one-time settlement and duplicate rejection; atomic insufficient-funds rejection; missing-target cancellation; chain bounds and cooldowns; no reroll during resolution; routine offline settlement; Casual/Standard deferral; Ruthless deadlines; Hardcore defaults with recurrence; heat recovery; closure expiry; and another active business continuing to trade.
 - Save tests cover schema 5→6 migration; UI tests cover Messages, Intelligence and Legal navigation. `git diff --check` passed with only Git's LF/CRLF conversion warnings.
 
-Manual desktop/mobile interaction and physical-device checks were not performed. Playwright ran headless; UI test coverage is automated. Coverage instrumentation was not run. No known failing checks or blockers remain. M08 awaits owner acceptance; do not start M09 before approval.
+Manual desktop/mobile interaction and physical-device checks were not performed. Playwright ran headless; UI test coverage is automated. Coverage instrumentation was not run. No known failing checks or blockers remain. M08 was accepted by the owner on 2026-12-05; M09 implementation is complete and awaiting acceptance.
+
+## M08 acceptance — 2026-12-05
+
+Owner accepted M08 and authorized progression to M09.
+
+## M09 implementation handoff
+
+M09 implementation is complete and awaiting owner acceptance. Added four fixed factions with separately booked headquarters assets and treasuries, one formal player affiliation, joining/leaving/founding, configurable founding requirements, rank and standing progression, permission-gated recruitment/assignment/transfers, district assignments, and the Organization app. Player-founded organizations dissolve when their founder leaves; authority and assignments are cleared while treasury funds and personal property remain in their original accounts/ownership. P27 records the provisional founding, reputation, standing and departure defaults. Save schema 6→7 initializes organization records and faction assets while preserving prior game progress.
+
+Files added: src/content/organizations.ts, src/engine/organizations.ts, src/ui/OrganizationApp.tsx, tests/unit/organizations.test.ts. Updated: engine state, types, validation, command routing and job reputation; save schema/migration and app metadata; organization UI routing; migration, integration, UI, E2E and SIM traceability tests; README.md, CHANGELOG.md, docs/24_DECISION_REGISTER.md, this file and the M09 brief.
+
+Actual checks:
+
+- $env:CI='true'; npm run validate — exit 0. ESLint, formatting, typecheck, 67 unit/UI tests, 20 integration tests, 1 deterministic simulation test, production build, relative-path deployment check and all 11 Playwright E2E tests passed.
+- M09 tests cover faction ownership and independent asset/treasury accounts, one active affiliation, rejected unauthorized withdrawals and assignments with unchanged state, balanced transfers and standing, founding conditions (cash/reputation/base/contact), leased and owned bases, recruitment, assignment, rank progression, departure/dissolution, retained treasury and personal property, completed-job reputation and schema 6→7 migration.
+- git diff --check — exit 0; Git reported its LF-to-CRLF working-copy warnings. Coverage was not measured.
+- No manual desktop browser or physical mobile-device smoke was performed. Playwright ran headlessly; the UI test suite exercises Organization navigation and join/leave flows. Responsive behavior beyond automated checks remains unverified.
+
+No known failing automated checks remain. Rival AI and advanced succession were not implemented. M09 is not yet accepted; stop here for owner review. Next milestone: M10, only after explicit M09 acceptance.
 
 ## Update after each milestone
 

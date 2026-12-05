@@ -13,10 +13,12 @@ import {
 import { validateBusinessState } from "./businesses";
 import { validateWorkforceState } from "./workforce";
 import { validateEventSystem } from "./events";
+import { validateOrganizationState } from "./organizations";
+import { ORGANIZATION_DEFINITIONS } from "../content/organizations";
 
 export function validateState(state: GameState): Result<true> {
   if (
-    state.stateVersion !== 6 ||
+    state.stateVersion !== 7 ||
     !Number.isSafeInteger(state.revision) ||
     state.revision < 0 ||
     !Number.isSafeInteger(state.clockMinute) ||
@@ -86,6 +88,11 @@ export function validateState(state: GameState): Result<true> {
       return invalid("INVALID_AMOUNT", `Account ${accountId} is invalid.`);
     balances.set(accountId, 0);
   }
+  if (!validateOrganizationState(state))
+    return invalid(
+      "INVALID_OPERATION",
+      "Organization membership, permissions or account state is invalid.",
+    );
 
   const transactionIds = new Set<string>();
   for (const transaction of state.journal) {
@@ -233,9 +240,14 @@ function validateRealEstateState(state: GameState): boolean {
   const expectedOwnerIds = new Set([
     PROPERTY_MARKET_OWNER_ID,
     ...PROPERTY_DEFINITIONS.map((definition) => definition.initialOwnerId),
+    ...ORGANIZATION_DEFINITIONS.map((definition) => definition.organizationId),
   ]);
+  const organizationOwnerIds = new Set(
+    ORGANIZATION_DEFINITIONS.map((definition) => definition.organizationId),
+  );
   const properties = new Map<string, (typeof realEstate.properties)[number]>();
   let ownedBookValueCents = 0;
+  const organizationBookValues = new Map<string, number>();
   for (const property of realEstate.properties) {
     const definition = PROPERTY_DEFINITIONS.find(
       (entry) => entry.id === property.propertyId,
@@ -252,12 +264,23 @@ function validateRealEstateState(state: GameState): boolean {
       !Number.isSafeInteger(property.bookValueCents) ||
       property.bookValueCents < 0 ||
       (property.ownerId === state.playerId && property.bookValueCents <= 0) ||
-      (property.ownerId !== state.playerId && property.bookValueCents !== 0) ||
+      (property.ownerId !== state.playerId &&
+        !organizationOwnerIds.has(property.ownerId) &&
+        property.bookValueCents !== 0) ||
+      (organizationOwnerIds.has(property.ownerId) &&
+        property.bookValueCents <= 0) ||
       (property.ownerId === state.playerId &&
         (property.forSale || property.forLease))
     )
       return false;
     properties.set(property.propertyId, property);
+    if (organizationOwnerIds.has(property.ownerId)) {
+      const value =
+        (organizationBookValues.get(property.ownerId) ?? 0) +
+        property.bookValueCents;
+      if (!Number.isSafeInteger(value)) return false;
+      organizationBookValues.set(property.ownerId, value);
+    }
     if (property.ownerId === state.playerId) {
       ownedBookValueCents += property.bookValueCents;
       if (!Number.isSafeInteger(ownedBookValueCents)) return false;
@@ -344,7 +367,17 @@ function validateRealEstateState(state: GameState): boolean {
     state.accounts["account.asset.lease_deposits"]?.balanceCents ===
       heldDepositCents &&
     state.accounts["account.asset.properties"]?.balanceCents ===
-      ownedBookValueCents
+      ownedBookValueCents &&
+    ORGANIZATION_DEFINITIONS.every((definition) => {
+      const accountId =
+        "account.organization." +
+        definition.organizationId +
+        ".property_assets";
+      return (
+        (organizationBookValues.get(definition.organizationId) ?? 0) ===
+        state.accounts[accountId]?.balanceCents
+      );
+    })
   );
 }
 
@@ -361,6 +394,9 @@ function validatePersonalState(state: GameState): boolean {
     !Object.hasOwn(HOUSING_DEFINITIONS, personal.housingId) ||
     !Number.isSafeInteger(personal.arrearsCents) ||
     personal.arrearsCents < 0 ||
+    !Number.isSafeInteger(personal.streetReputation) ||
+    personal.streetReputation < 0 ||
+    personal.streetReputation > 100 ||
     !Number.isSafeInteger(personal.nextOfferRefreshMinute) ||
     personal.nextOfferRefreshMinute <= state.clockMinute
   )

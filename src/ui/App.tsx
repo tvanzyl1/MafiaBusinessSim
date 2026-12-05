@@ -12,10 +12,12 @@ import type {
   PropertyCommand,
   WorkforceCommand,
   EventCommand,
+  OrganizationCommand,
 } from "../engine";
 import { CityMap, Properties } from "./PropertyApps";
 import { Businesses } from "./BusinessApps";
 import { EventInbox, Intelligence, Legal } from "./EventApps";
+import { OrganizationApp } from "./OrganizationApp";
 import { EMPLOYEE_DEFINITIONS } from "../content/workforce";
 import {
   EXPENSE_MULTIPLIER_BPS,
@@ -59,6 +61,11 @@ type EventAction = EventCommand extends infer Command
     ? Omit<Command, "requestId">
     : never
   : never;
+type OrganizationAction = OrganizationCommand extends infer Command
+  ? Command extends { requestId: string }
+    ? Omit<Command, "requestId">
+    : never
+  : never;
 
 const apps = [
   { id: "dashboard", label: "Dashboard", icon: "▦", available: true },
@@ -75,7 +82,7 @@ const apps = [
   { id: "inventory", label: "Inventory", icon: "▣" },
   { id: "intelligence", label: "Intelligence", icon: "⌕", available: true },
   { id: "legal", label: "Legal", icon: "§", available: true },
-  { id: "organization", label: "Organization", icon: "♜" },
+  { id: "organization", label: "Organization", icon: "♜", available: true },
   { id: "rankings", label: "Rankings", icon: "≡" },
   { id: "financials", label: "Financials", icon: "¢" },
   { id: "archives", label: "Archives", icon: "▧" },
@@ -234,6 +241,14 @@ export function App() {
   }
 
   function issueEvent(command: EventAction) {
+    if (!activeProfile) return;
+    void issueCommand({
+      ...command,
+      requestId: `ui:${activeProfile.profileId}:${command.type}:${activeProfile.revision}`,
+    } as Command);
+  }
+
+  function issueOrganization(command: OrganizationAction) {
     if (!activeProfile) return;
     void issueCommand({
       ...command,
@@ -594,6 +609,12 @@ export function App() {
               envelope={activeProfile}
               loading={loading || readOnly}
               onCommand={issueEvent}
+            />
+          ) : route === "organization" ? (
+            <OrganizationApp
+              envelope={activeProfile}
+              loading={loading || readOnly}
+              onCommand={issueOrganization}
             />
           ) : route === "banking" ? (
             <Banking

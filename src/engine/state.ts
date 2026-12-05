@@ -3,6 +3,10 @@ import { initializePersonalState } from "./personal";
 import { initializeRealEstateState } from "./realEstate";
 import { initializeWorkforceState } from "./workforce";
 import { initializeEventSystem } from "./events";
+import {
+  initializeFactionProperties,
+  initializeOrganizationState,
+} from "./organizations";
 import type { GameDifficulty, GameState, Result } from "./types";
 
 export function createInitialState(options: {
@@ -161,47 +165,47 @@ export function createInitialState(options: {
     nextId: personal.nextId,
   });
   const eventRuntime = initializeEventSystem(0, realEstate.nextId);
+  const organizationRuntime = initializeOrganizationState();
 
-  return {
-    ok: true,
-    value: {
-      stateVersion: 6,
-      revision: 0,
-      clockMinute: 0,
-      playerId,
-      rng: personal.rng,
-      nextId: eventRuntime.nextId,
-      accounts,
-      journal: [
-        {
-          id: "journal-000001",
-          minute: 0,
-          cause: "opening_balance",
-          requestId: "system.opening_balance",
-          postings: [
-            { accountId: "account.player.cash", deltaCents: startingCashCents },
-            {
-              accountId: "account.external.world",
-              deltaCents: -startingCashCents,
-            },
-          ],
-        },
-      ],
-      appliedRequestIds: ["system.opening_balance"],
-      scheduledTasks: [
-        ...personal.scheduledTasks,
-        ...realEstate.scheduledTasks,
-        ...eventRuntime.scheduledTasks,
-      ],
-      personal: personal.personal,
-      realEstate: realEstate.realEstate,
-      businessState: {
-        businesses: [],
-        nextBusinessNumber: 1,
-        totalArrearsCents: 0,
+  const initial: GameState = {
+    stateVersion: 7,
+    revision: 0,
+    clockMinute: 0,
+    playerId,
+    rng: personal.rng,
+    nextId: eventRuntime.nextId,
+    accounts: { ...accounts, ...organizationRuntime.accounts },
+    journal: [
+      {
+        id: "journal-000001",
+        minute: 0,
+        cause: "opening_balance",
+        requestId: "system.opening_balance",
+        postings: [
+          { accountId: "account.player.cash", deltaCents: startingCashCents },
+          {
+            accountId: "account.external.world",
+            deltaCents: -startingCashCents,
+          },
+        ],
       },
-      workforceState: initializeWorkforceState(),
-      eventSystem: eventRuntime.eventSystem,
+    ],
+    appliedRequestIds: ["system.opening_balance"],
+    scheduledTasks: [
+      ...personal.scheduledTasks,
+      ...realEstate.scheduledTasks,
+      ...eventRuntime.scheduledTasks,
+    ],
+    personal: personal.personal,
+    realEstate: realEstate.realEstate,
+    businessState: {
+      businesses: [],
+      nextBusinessNumber: 1,
+      totalArrearsCents: 0,
     },
+    workforceState: initializeWorkforceState(),
+    eventSystem: eventRuntime.eventSystem,
+    organizationState: organizationRuntime.organizationState,
   };
+  return initializeFactionProperties(initial);
 }

@@ -1,6 +1,6 @@
 # M09 — Affiliation, founding and authority
 
-Status: not started. Prerequisite: M08 accepted by owner.
+Status: implementation complete; awaiting owner acceptance. Prerequisite: M08 accepted by owner on 2026-12-05.
 
 ## Read first
 
@@ -22,4 +22,4 @@ No autonomous rival strategy until M10; advanced succession not assumed approved
 
 ## Handoff
 
-Update DEVELOPMENT_STATUS.md and CHANGELOG.md, record material decisions and any unverified items. Report files changed, commands/results, acceptance checklist, known defects and next action. Stop and request owner acceptance; do not start the next milestone. Next: M10, only after owner acceptance.
+Implemented the organization engine, independent treasury and faction property accounts, founding and affiliation flows, permissions, standing/ranks, district assignments, and the Organization app. The DEVELOPMENT_STATUS.md handoff records changed areas, test commands/counts, unverified manual checks, P27 defaults, and remaining scope boundaries. npm run validate passed with 67 unit/UI, 20 integration, 1 simulation and 11 E2E tests; git diff --check passed. Manual desktop/mobile interaction was not performed. No known failing checks remain. Stop for owner acceptance; do not start M10 until accepted.

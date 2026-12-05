@@ -1,6 +1,6 @@
 # M08 — Risk, event decisions and difficulty
 
-Status: implemented and validated; awaiting owner acceptance. Prerequisite: M07 accepted by owner.
+Status: accepted by owner on 2026-12-05. Prerequisite: M07 accepted by owner.
 
 ## Read first
 
@@ -26,4 +26,4 @@ Delivered 26 declarative event definitions; seeded daily eligibility and cooldow
 
 Validation: `$env:CI='true'; npm run validate` passed (lint, format, typecheck, 60 unit/UI, 19 integration, 1 simulation, production build, deployment checks and 11 Playwright E2E). `git diff --check` passed with line-ending conversion warnings only. Manual desktop/mobile interaction and physical-device checks were not performed; Playwright ran headless. Coverage instrumentation was not run. No known failing checks remain.
 
-Owner acceptance is pending. Stop here; do not begin M09 until owner acceptance. Next: M09.
+Owner accepted M08 on 2026-12-05 and authorized progression to M09.

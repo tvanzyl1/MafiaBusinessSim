@@ -80,7 +80,7 @@ describe("application clock and command persistence", () => {
     });
     expect(result.commandError).toMatch(/exceeds/i);
     expect(result.envelope.gameState.clockMinute).toBe(1);
-    expect(result.envelope.gameState.journal).toHaveLength(1);
+    expect(result.envelope.gameState.journal).toHaveLength(2);
     expect(loadProfile(storage, "app-test")?.gameState.clockMinute).toBe(1);
   });
 
