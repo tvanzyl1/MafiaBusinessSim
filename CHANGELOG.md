@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — M11 territory and development
+
+- Added daily district influence scores and normalized shares, dominance and contested states, bounded seeded minor faction emergence and ledger-funded upkeep/collapse, faction relationships, and dispute-aware event eligibility.
+- Added three fixed development parcels with escrowed construction, ownership and occupancy safeguards, commercial completion, bounded population growth, and accessible map overlays. Save schema 8 migrates to schema 9.
+
 ## GitHub Pages deployment maintenance
 
 - Updated the manual Pages workflow to deploy the validated `dist` artifact through the `github-pages` environment, and upgraded the Pages artifact action to a Node 24-compatible release.

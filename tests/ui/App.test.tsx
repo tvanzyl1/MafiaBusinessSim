@@ -56,6 +56,13 @@ describe("VICE-NET profiles and shell", () => {
     expect(
       screen.getByRole("heading", { name: "San Palmera district map" }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", { name: /San Palmera district layout/ }),
+    ).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Map layer"), "demand");
+    expect(
+      screen.getByText("Demand index relative to baseline 100%"),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Properties" }));
     expect(
       screen.getByRole("heading", { name: "Property exchange" }),

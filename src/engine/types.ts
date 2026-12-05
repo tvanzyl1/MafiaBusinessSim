@@ -51,7 +51,12 @@ export type JournalTransaction = {
     | "event_resolution"
     | "police_fine"
     | "organization_transfer"
-    | "rival_capitalization";
+    | "rival_capitalization"
+    | "development_reservation"
+    | "property_development"
+    | "minor_faction_capitalization"
+    | "minor_faction_upkeep"
+    | "minor_faction_collapse";
   requestId: string;
   postings: Posting[];
 };
@@ -151,6 +156,19 @@ export type RivalDecisionTask = {
   dueMinute: number;
   phase: number;
   kind: "rival_decision";
+};
+export type TerritoryUpdateTask = {
+  id: string;
+  dueMinute: number;
+  phase: number;
+  kind: "territory_update";
+};
+export type DevelopmentCompletionTask = {
+  id: string;
+  dueMinute: number;
+  phase: number;
+  kind: "development_completion";
+  propertyId: string;
 };
 
 export type EventTargetType = "player" | "business" | "vehicle" | "district";
@@ -274,6 +292,46 @@ export type RivalEconomyState = {
   supplierPriceBps: Record<string, number>;
 };
 
+export type FactionRelationshipState = "allied" | "neutral" | "dispute";
+export type FactionRelationship = {
+  firstOrganizationId: string;
+  secondOrganizationId: string;
+  score: number;
+  state: FactionRelationshipState;
+};
+export type MinorFactionRuntime = {
+  organizationId: string;
+  name: string;
+  districtId: string;
+  emergedMinute: number;
+  status: "active" | "collapsed";
+  treasuryAccountId: string;
+};
+export type DistrictInfluenceState = {
+  scores: Record<string, number>;
+  shares: Record<string, number>;
+  dominantOrganizationId: string | null;
+  contested: boolean;
+};
+export type DevelopmentProject = {
+  propertyId: string;
+  ownerId: string;
+  startedMinute: number;
+  dueMinute: number;
+  costCents: number;
+  status: "building" | "completed";
+  settlementId: string | null;
+};
+export type TerritoryState = {
+  nextUpdateMinute: number;
+  nextMinorEmergenceMinute: number;
+  minorFactions: MinorFactionRuntime[];
+  factionRelationships: FactionRelationship[];
+  districtInfluence: Record<string, DistrictInfluenceState>;
+  districtPopulationUnits: Record<string, number>;
+  developmentProjects: DevelopmentProject[];
+};
+
 export type BusinessInstance = {
   businessId: string;
   definitionId: string;
@@ -356,7 +414,9 @@ export type ScheduledTask =
   | EventDeadlineTask
   | HeatRecoveryTask
   | PoliceClosureEndTask
-  | RivalDecisionTask;
+  | RivalDecisionTask
+  | TerritoryUpdateTask
+  | DevelopmentCompletionTask;
 
 export type ContactInstance = {
   id: string;
@@ -409,6 +469,7 @@ export type PropertyState = {
   forSale: boolean;
   forLease: boolean;
   bookValueCents: number;
+  developedTypeId: string | null;
 };
 
 export type PropertyLease = {
@@ -433,7 +494,7 @@ export type RealEstateState = {
 };
 
 export type GameState = {
-  stateVersion: 8;
+  stateVersion: 9;
   revision: number;
   clockMinute: number;
   playerId: string;
@@ -450,6 +511,7 @@ export type GameState = {
   eventSystem: EventSystemState;
   organizationState: OrganizationState;
   rivalEconomyState: RivalEconomyState;
+  territoryState: TerritoryState;
 };
 
 export type DomainErrorCode =
@@ -754,6 +816,13 @@ export type OrganizationCommand =
   | PromoteOrganizationMemberCommand
   | PromotePlayerMembershipCommand
   | TransferOrganizationFundsCommand;
+
+export type DevelopPropertyCommand = {
+  type: "developProperty";
+  requestId: string;
+  propertyId: string;
+};
+export type DevelopmentCommand = DevelopPropertyCommand;
 
 export type PersonalCommand =
   | StartJobCommand

@@ -21,7 +21,7 @@ function initial(cash = 2_000_000): GameState {
 }
 
 describe("M05 city and property market", () => {
-  it("validates the fixed twelve-district map, four property types and parcel catalog", () => {
+  it("validates the fixed map, development sites and parcel catalog", () => {
     expect(validateCityContent()).toEqual([]);
     expect(DISTRICT_DEFINITIONS).toHaveLength(12);
     expect(
@@ -29,11 +29,11 @@ describe("M05 city and property market", () => {
         (district) => district.initiallyAccessible,
       ).map((district) => district.name),
     ).toEqual(["West End", "Southside", "Old Town"]);
-    expect(PROPERTY_TYPE_DEFINITIONS).toHaveLength(4);
-    expect(PROPERTY_DEFINITIONS).toHaveLength(24);
+    expect(PROPERTY_TYPE_DEFINITIONS).toHaveLength(5);
+    expect(PROPERTY_DEFINITIONS).toHaveLength(27);
     expect(
       new Set(PROPERTY_DEFINITIONS.map((property) => property.parcelId)).size,
-    ).toBe(24);
+    ).toBe(27);
     expect(validateState(initial())).toEqual({ ok: true, value: true });
   });
 

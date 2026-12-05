@@ -1,17 +1,40 @@
 # Development status
 
-Status: M10 implementation complete; awaiting owner acceptance.
-Active milestone: M10. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M07, M08, M09.
+Status: M11 implementation complete; awaiting owner acceptance.
+Active milestone: M11. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10.
 
 | Item                                   | Status                                                                                                                                                                                                       |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Game concept and confirmed decisions   | Documented                                                                                                                                                                                                   |
 | Provisional tuning and design defaults | Documented; not playtested                                                                                                                                                                                   |
 | Repository/tooling                     | Implemented: Node 24 pin, npm lockfile, strict TypeScript, React/Vite/Zustand, lint/format and test scripts                                                                                                  |
-| Simulation and UI                      | M01 deterministic engine; M04 personal economy; M05 city/property market; M06 businesses; M07 crew/logistics; M08 events and police pressure; M09 organizations; M10 rival economies and competitive markets |
-| Saves/migrations                       | M02 local versioned slots; schema 1→2 through M08 schema 5→6, M09 schema 6→7 and M10 schema 7→8                                                                                                              |
+| Simulation and UI                      | M01 deterministic engine; M04 personal economy; M05 city/property market; M06 businesses; M07 crew/logistics; M08 events and police pressure; M09 organizations; M10 rival economies and competitive markets; M11 territory and development |
+| Saves/migrations                       | M02 local versioned slots; schema 1→2 through M08 schema 5→6, M09 schema 6→7, M10 schema 7→8, M11 schema 8→9                                                                                                  |
 | CI and deployment                      | CI validation; manual Pages workflow deploys validated `dist` through the `github-pages` environment                                                                                                           |
-| Automated tests                        | M10 `npm run validate` passed: 76 unit/UI, 21 integration, 1 simulation and 11 E2E tests                                                                                                                     |
+| Automated tests                        | M11 `$env:CI='true'; npm run validate` passed: 82 unit/UI, 21 integration, 1 simulation and 11 E2E tests                                                                                                     |
+
+## M10 acceptance — 2026-12-05
+
+Owner accepted M10 and authorized progression to M11.
+
+## M11 implementation handoff — 2026-12-05
+
+Implemented daily district influence scores and normalized shares, decay and dominance/contested states, seeded bounded minor-faction emergence, separate ledger-funded faction treasuries and upkeep/collapse, relationship-driven dispute event eligibility, four accessible map layers, and finite development on three predefined parcels. Development reserves cash in escrow, blocks duplicate builds and sale during construction, completes after seven virtual days, updates property value and bounded district population, and adds city news. Save schema 8 migrates to schema 9 while preserving existing progress. P29 records all newly introduced territory and development tuning as provisional.
+
+Files added: `src/content/territory.ts`, `src/engine/territory.ts`, `src/engine/development.ts`, `src/engine/propertyCatalog.ts`, and `tests/unit/territory.test.ts`. Updated: engine state, commands, validation, events, property/business interactions, save/profile/build schema metadata, map and property UI, `tests/`, `tests/README.md`, P29 in `docs/24_DECISION_REGISTER.md`, `CHANGELOG.md`, `README.md`, and this status file.
+
+Actual checks:
+
+- `$env:CI='true'; npm run validate` — exit 0. Lint, format, strict typecheck, 82 unit/UI tests, 21 integration/persistence tests, 1 simulation test, production build and deployment artifact check, and 11 Playwright E2E tests passed.
+- M11 tests cover normalized 100-point shares across fixed districts and seeds, daily influence decay and dominance, development reservation/completion and atomic duplicate/insufficient-funds rejection, relationship-gated event targeting, seeded minor-faction emergence bounded by the fixed content pool, and collapse with a balanced treasury refund.
+- Migration and regression suites cover schema 8→9, legacy property records and scheduled-task state. E2E checks cover map district selection, map accessibility, property lease flow, and 320-pixel viewport width without horizontal overflow.
+- No manual desktop browser or physical mobile device smoke was performed. Playwright ran headless; viewport checks are emulation only. The Pages workflow was not dispatched and no deployment occurred.
+
+Limitations and open items: P29 values are provisional and need M15 balance review. Population is an abstract bounded proxy. Influence is derived from existing fixed properties, businesses, assignments and active minor groups; no new city geography is generated. No additional city or politics expansion was added. Physical-device and manual desktop checks remain unverified.
+
+Acceptance checklist: shares normalize to 100; daily decay recalculates dominance; geography remains fixed between seeds; development is limited to predefined parcels, blocks duplicate builds and occupancy conflicts, and preserves property/account reconciliation; minor emergence and collapse use bounded capacity and balanced accounts; relationship disputes gate district events; the map has a text legend, labeled layer control, accessible district directory and named SVG description. All automated criteria passed.
+
+Stop for owner acceptance. If accepted, M12 is next; do not start M12 before approval.
 
 ## GitHub Pages deployment maintenance — 2026-12-05
 

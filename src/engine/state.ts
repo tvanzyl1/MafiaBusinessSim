@@ -11,6 +11,7 @@ import {
   createInitialRivalEconomyState,
   initializeRivalEconomy,
 } from "./rivals";
+import { initializeTerritory } from "./territory";
 import type { GameDifficulty, GameState, Result } from "./types";
 
 export function createInitialState(options: {
@@ -67,6 +68,21 @@ export function createInitialState(options: {
     },
     "account.asset.properties": {
       id: "account.asset.properties",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
+    "account.asset.development_escrow": {
+      id: "account.asset.development_escrow",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
+    "account.external.minor_faction_capital": {
+      id: "account.external.minor_faction_capital",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
+    "account.expense.minor_faction_upkeep": {
+      id: "account.expense.minor_faction_upkeep",
       currency: "USD" as const,
       balanceCents: 0,
     },
@@ -172,7 +188,7 @@ export function createInitialState(options: {
   const organizationRuntime = initializeOrganizationState();
 
   const initial: GameState = {
-    stateVersion: 8,
+    stateVersion: 9,
     revision: 0,
     clockMinute: 0,
     playerId,
@@ -211,9 +227,18 @@ export function createInitialState(options: {
     eventSystem: eventRuntime.eventSystem,
     organizationState: organizationRuntime.organizationState,
     rivalEconomyState: createInitialRivalEconomyState(),
+    territoryState: {
+      nextUpdateMinute: 1_440,
+      nextMinorEmergenceMinute: 43_200,
+      minorFactions: [],
+      factionRelationships: [],
+      districtInfluence: {},
+      districtPopulationUnits: {},
+      developmentProjects: [],
+    },
   };
   const withFactionProperties = initializeFactionProperties(initial);
-  return withFactionProperties.ok
-    ? initializeRivalEconomy(withFactionProperties.value)
-    : withFactionProperties;
+  if (!withFactionProperties.ok) return withFactionProperties;
+  const withRivals = initializeRivalEconomy(withFactionProperties.value);
+  return withRivals.ok ? initializeTerritory(withRivals.value) : withRivals;
 }

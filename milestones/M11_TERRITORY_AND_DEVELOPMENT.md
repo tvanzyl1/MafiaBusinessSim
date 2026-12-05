@@ -1,6 +1,6 @@
 # M11 — District influence, relationships and finite development
 
-Status: not started. Prerequisite: M10 accepted by owner.
+Status: implementation complete; awaiting owner acceptance. M10 accepted by owner on 2026-12-05.
 
 ## Read first
 
@@ -22,4 +22,8 @@ No additional cities or politics expansion.
 
 ## Handoff
 
-Update DEVELOPMENT_STATUS.md and CHANGELOG.md, record material decisions and any unverified items. Report files changed, commands/results, acceptance checklist, known defects and next action. Stop and request owner acceptance; do not start the next milestone. Next: M12, only after owner acceptance.
+Implemented influence normalization and transitions, fixed geography, dispute-aware event eligibility, finite seeded emergence/collapse, accessible map layers, safeguarded development and schema 8→9 migration. P29 records new tuning as provisional.
+
+`$env:CI='true'; npm run validate` passed: lint, formatting, typecheck, 82 unit/UI, 21 integration/persistence, 1 simulation, production build, deployment artifact check and 11 Playwright E2E tests. Physical/manual desktop smoke was not performed; Playwright viewport results are headless emulation. See [DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md) for coverage detail, limitations and acceptance checklist.
+
+Stop for owner acceptance. Do not start M12 before approval.

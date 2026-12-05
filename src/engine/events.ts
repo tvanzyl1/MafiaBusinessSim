@@ -14,6 +14,7 @@ import {
 } from "../content/events";
 import type { EventDefinition, EventEffect } from "../content/events";
 import { recordLedgerTransaction } from "./ledger";
+import { hasFactionDisputeInDistrict } from "./territory";
 import { businessInventoryAccountId } from "./businesses";
 import { nextUint32 } from "./rng";
 import type {
@@ -225,12 +226,16 @@ export function settleEventCheckTask(
   const eligible = eligibleTargets(state);
   const minute = task.dueMinute;
   const eligibleDefinitions = EVENT_DEFINITIONS.filter((d) =>
-    eligible.some(
-      (target) =>
-        target.type === d.targetType &&
-        (state.eventSystem.cooldowns[`${d.id}:${target.id}`] === undefined ||
-          minute - state.eventSystem.cooldowns[`${d.id}:${target.id}`]! >=
-            d.cooldownMinutes),
+    eligible.some((target) =>
+      eventCanTarget(
+        state,
+        d.id,
+        d.targetType,
+        target.type,
+        target.id,
+        minute,
+        d.cooldownMinutes,
+      ),
     ),
   );
   let draft = state;
@@ -247,13 +252,16 @@ export function settleEventCheckTask(
       }
       ticket -= candidate.weight;
     }
-    const targets = eligible.filter(
-      (t) =>
-        t.type === definition.targetType &&
-        (draft.eventSystem.cooldowns[`${definition.id}:${t.id}`] ===
-          undefined ||
-          minute - draft.eventSystem.cooldowns[`${definition.id}:${t.id}`]! >=
-            definition.cooldownMinutes),
+    const targets = eligible.filter((t) =>
+      eventCanTarget(
+        draft,
+        definition.id,
+        definition.targetType,
+        t.type,
+        t.id,
+        minute,
+        definition.cooldownMinutes,
+      ),
     );
     const targetRoll = nextUint32(draft.rng);
     draft = { ...draft, rng: targetRoll.rng };
@@ -1107,6 +1115,27 @@ function eligibleTargets(
       id: d.id,
     })),
   ];
+}
+
+export function eventCanTarget(
+  state: GameState,
+  definitionId: string,
+  targetType: EventTargetType,
+  candidateType: EventTargetType,
+  candidateId: string,
+  minute = state.clockMinute,
+  cooldownMinutes = 0,
+): boolean {
+  return (
+    targetType === candidateType &&
+    (definitionId !== "event.district.dispute" ||
+      (candidateType === "district" &&
+        hasFactionDisputeInDistrict(state, candidateId))) &&
+    (state.eventSystem.cooldowns[`${definitionId}:${candidateId}`] ===
+      undefined ||
+      minute - state.eventSystem.cooldowns[`${definitionId}:${candidateId}`]! >=
+        cooldownMinutes)
+  );
 }
 function targetExists(
   state: GameState,

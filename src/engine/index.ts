@@ -10,6 +10,7 @@ import { executeBusinessCommand } from "./businesses";
 import { executeWorkforceCommand } from "./workforce";
 import { executeEventCommand } from "./events";
 import { executeOrganizationCommand } from "./organizations";
+import { executeDevelopmentCommand } from "./development";
 import { validateState } from "./validate";
 import type {
   GameState,
@@ -22,6 +23,7 @@ import type {
   WorkforceCommand,
   EventCommand,
   OrganizationCommand,
+  DevelopmentCommand,
 } from "./types";
 
 export type Command =
@@ -32,7 +34,8 @@ export type Command =
   | BusinessCommand
   | WorkforceCommand
   | EventCommand
-  | OrganizationCommand;
+  | OrganizationCommand
+  | DevelopmentCommand;
 
 export function execute(state: GameState, command: Command): Result<GameState> {
   const current = validateState(state);
@@ -42,17 +45,19 @@ export function execute(state: GameState, command: Command): Result<GameState> {
       ? transfer(state, command)
       : command.type === "scheduleCredit"
         ? scheduleCredit(state, command)
-        : isPropertyCommand(command)
-          ? executePropertyCommand(state, command)
-          : isBusinessCommand(command)
-            ? executeBusinessCommand(state, command)
-            : isWorkforceCommand(command)
-              ? executeWorkforceCommand(state, command)
-              : isEventCommand(command)
-                ? executeEventCommand(state, command)
-                : isOrganizationCommand(command)
-                  ? executeOrganizationCommand(state, command)
-                  : executePersonalCommand(state, command);
+        : isDevelopmentCommand(command)
+          ? executeDevelopmentCommand(state, command)
+          : isPropertyCommand(command)
+            ? executePropertyCommand(state, command)
+            : isBusinessCommand(command)
+              ? executeBusinessCommand(state, command)
+              : isWorkforceCommand(command)
+                ? executeWorkforceCommand(state, command)
+                : isEventCommand(command)
+                  ? executeEventCommand(state, command)
+                  : isOrganizationCommand(command)
+                    ? executeOrganizationCommand(state, command)
+                    : executePersonalCommand(state, command);
   if (!result.ok) return result;
   const valid = validateState(result.value);
   return valid.ok ? result : { ok: false, error: valid.error };
@@ -115,6 +120,10 @@ function isPropertyCommand(command: Command): command is PropertyCommand {
     command.type === "leaseProperty" ||
     command.type === "payPropertyArrears"
   );
+}
+
+function isDevelopmentCommand(command: Command): command is DevelopmentCommand {
+  return command.type === "developProperty";
 }
 
 function isBusinessCommand(command: Command): command is BusinessCommand {

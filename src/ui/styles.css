@@ -479,6 +479,21 @@ h2 {
   border-radius: 4px;
   background: #171121;
 }
+.map-layer-control {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.map-district-value {
+  font-size: 7px !important;
+  fill: var(--gold) !important;
+}
+.map-layer-summary {
+  color: var(--turquoise);
+  font-weight: 600;
+}
 .map-district rect {
   fill: #332442;
   stroke: #695070;

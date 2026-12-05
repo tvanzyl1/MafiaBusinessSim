@@ -200,6 +200,12 @@ export const PROPERTY_TYPE_DEFINITIONS: readonly PropertyTypeDefinition[] = [
     name: "Warehouse",
     description: "Industrial floor space for storage and logistics.",
   },
+  {
+    id: "property-type.development-site",
+    name: "Development Site",
+    description:
+      "A finite vacant parcel available for a permitted small commercial build.",
+  },
 ];
 
 const locked = {
@@ -287,6 +293,45 @@ export const PROPERTY_DEFINITIONS: readonly PropertyDefinition[] = [
     initialOwnerId: "owner.city",
     initialOwnerName: "City Holdings",
     ...locked,
+  },
+  {
+    id: "property.southside-development-lot",
+    name: "Southside Foundry Lot",
+    parcelId: "parcel.southside.03",
+    districtId: "district.southside",
+    propertyTypeId: "property-type.development-site",
+    purchasePriceCents: 220_000,
+    dailyRentCents: 3_000,
+    initialOwnerId: "owner.market",
+    initialOwnerName: "Southside Property Exchange",
+    initiallyForSale: true,
+    initiallyForLease: false,
+  },
+  {
+    id: "property.west-end-development-lot",
+    name: "West End Infill Lot",
+    parcelId: "parcel.west-end.03",
+    districtId: "district.west-end",
+    propertyTypeId: "property-type.development-site",
+    purchasePriceCents: 350_000,
+    dailyRentCents: 4_000,
+    initialOwnerId: "owner.market",
+    initialOwnerName: "West End Property Exchange",
+    initiallyForSale: true,
+    initiallyForLease: false,
+  },
+  {
+    id: "property.old-town-yard-lot",
+    name: "Old Town Yard Lot",
+    parcelId: "parcel.old-town.03",
+    districtId: "district.old-town",
+    propertyTypeId: "property-type.development-site",
+    purchasePriceCents: 425_000,
+    dailyRentCents: 5_000,
+    initialOwnerId: "owner.market",
+    initialOwnerName: "Old Town Property Exchange",
+    initiallyForSale: true,
+    initiallyForLease: false,
   },
   {
     id: "property.north-heights-estate",
@@ -573,8 +618,8 @@ export function validateCityContent(): string[] {
       errors.push(`Duplicate property type ${definition.id}.`);
     types.add(definition.id);
   }
-  if (types.size !== 4)
-    errors.push("City content must define four property types.");
+  if (types.size !== 5)
+    errors.push("City content must define five property types.");
 
   const propertyIds = new Set<string>();
   const parcelIds = new Set<string>();
@@ -622,9 +667,9 @@ export function validateCityContent(): string[] {
       "First-playable city must define between 20 and 30 properties.",
     );
   for (const district of DISTRICT_DEFINITIONS) {
-    if (propertiesPerDistrict.get(district.id) !== 2)
+    if ((propertiesPerDistrict.get(district.id) ?? 0) < 2)
       errors.push(
-        `District ${district.id} must define two initial properties.`,
+        `District ${district.id} must define at least two initial properties.`,
       );
   }
   return errors;

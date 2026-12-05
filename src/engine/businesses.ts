@@ -5,7 +5,7 @@ import {
   BUSINESS_MAX_UPGRADE_LEVEL,
   validateBusinessContent,
 } from "../content/business";
-import { DISTRICT_DEFINITIONS, PROPERTY_DEFINITIONS } from "../content/city";
+import { DISTRICT_DEFINITIONS } from "../content/city";
 import { recordLedgerTransaction } from "./ledger";
 import {
   BUSINESS_STORAGE_CAPACITY_UNITS,
@@ -15,6 +15,7 @@ import {
   currentSupplyUnitPriceCents,
   supplierPriceIndexBps,
 } from "./marketPricing";
+import { propertyDefinitionForState } from "./propertyCatalog";
 import type {
   BusinessCommand,
   BusinessHourTask,
@@ -196,9 +197,7 @@ export function settleBusinessHourBatch(
     );
   const groups = new Map<string, BusinessInstance[]>();
   for (const business of eligible) {
-    const property = PROPERTY_DEFINITIONS.find(
-      (entry) => entry.id === business.propertyId,
-    )!;
+    const property = propertyDefinitionForState(state, business.propertyId)!;
     const definition = definitionFor(business);
     const key = `${property.districtId}:${definition.category}`;
     const group = groups.get(key) ?? [];
@@ -208,8 +207,9 @@ export function settleBusinessHourBatch(
 
   for (const group of groups.values()) {
     group.sort((a, b) => compareIds(a.businessId, b.businessId));
-    const districtId = PROPERTY_DEFINITIONS.find(
-      (entry) => entry.id === group[0]!.propertyId,
+    const districtId = propertyDefinitionForState(
+      state,
+      group[0]!.propertyId,
     )!.districtId;
     const districtFactor =
       state.rivalEconomyState.districtDemandBps[districtId] ??
@@ -355,8 +355,9 @@ function establishBusiness(
   const definition = BUSINESS_DEFINITIONS.find(
     (entry) => entry.id === command.definitionId,
   );
-  const propertyDefinition = PROPERTY_DEFINITIONS.find(
-    (entry) => entry.id === command.propertyId,
+  const propertyDefinition = propertyDefinitionForState(
+    state,
+    command.propertyId,
   );
   const property = state.realEstate.properties.find(
     (entry) => entry.propertyId === command.propertyId,
@@ -1116,8 +1117,9 @@ export function validateBusinessState(state: GameState): boolean {
   for (const business of businesses) {
     const businessNumber = /^business-(\d{6})$/.exec(business.businessId);
     const definition = content.get(business.definitionId);
-    const propertyDefinition = PROPERTY_DEFINITIONS.find(
-      (entry) => entry.id === business.propertyId,
+    const propertyDefinition = propertyDefinitionForState(
+      state,
+      business.propertyId,
     );
     const property = state.realEstate.properties.find(
       (entry) => entry.propertyId === business.propertyId,

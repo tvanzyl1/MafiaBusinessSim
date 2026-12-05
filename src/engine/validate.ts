@@ -16,10 +16,12 @@ import { validateEventSystem } from "./events";
 import { validateOrganizationState } from "./organizations";
 import { ORGANIZATION_DEFINITIONS } from "../content/organizations";
 import { validateRivalEconomyState } from "./rivals";
+import { validateTerritoryState } from "./territory";
+import { isDevelopmentProperty } from "./territory";
 
 export function validateState(state: GameState): Result<true> {
   if (
-    state.stateVersion !== 8 ||
+    state.stateVersion !== 9 ||
     !Number.isSafeInteger(state.revision) ||
     state.revision < 0 ||
     !Number.isSafeInteger(state.clockMinute) ||
@@ -98,6 +100,11 @@ export function validateState(state: GameState): Result<true> {
     return invalid(
       "INVALID_OPERATION",
       "Rival plans, market indexes or scheduled decisions are invalid.",
+    );
+  if (!validateTerritoryState(state))
+    return invalid(
+      "INVALID_OPERATION",
+      "Territory, faction relationships, development or district influence is invalid.",
     );
 
   const transactionIds = new Set<string>();
@@ -211,7 +218,16 @@ export function validateState(state: GameState): Result<true> {
             operation.dueMinute === task.dueMinute,
         )) ||
       (task.kind === "rival_decision" &&
-        task.dueMinute !== state.rivalEconomyState.nextDecisionMinute)
+        task.dueMinute !== state.rivalEconomyState.nextDecisionMinute) ||
+      (task.kind === "territory_update" &&
+        task.dueMinute !== state.territoryState.nextUpdateMinute) ||
+      (task.kind === "development_completion" &&
+        !state.territoryState.developmentProjects.some(
+          (project) =>
+            project.propertyId === task.propertyId &&
+            project.status === "building" &&
+            project.dueMinute === task.dueMinute,
+        ))
     )
       return invalid("INVALID_TASK", `Scheduled task ${task.id} is invalid.`);
     taskIds.add(task.id);
@@ -271,6 +287,11 @@ function validateRealEstateState(state: GameState): boolean {
       typeof property.forLease !== "boolean" ||
       !Number.isSafeInteger(property.bookValueCents) ||
       property.bookValueCents < 0 ||
+      (property.developedTypeId !== null &&
+        (!isDevelopmentProperty(property.propertyId) ||
+          property.developedTypeId !== "property-type.commercial")) ||
+      (!isDevelopmentProperty(property.propertyId) &&
+        property.developedTypeId !== null) ||
       (property.ownerId === state.playerId && property.bookValueCents <= 0) ||
       (property.ownerId !== state.playerId &&
         !organizationOwnerIds.has(property.ownerId) &&

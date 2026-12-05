@@ -14,14 +14,15 @@ import {
   createInitialRivalEconomyState,
   initializeRivalEconomy,
 } from "../engine/rivals";
+import { initializeTerritory } from "../engine/territory";
 
 export const SAVE_FORMAT = "neon-syndicate-save";
-export const CURRENT_SCHEMA_VERSION = 8;
+export const CURRENT_SCHEMA_VERSION = 9;
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 
 export type SaveEnvelope = {
   format: typeof SAVE_FORMAT;
-  schemaVersion: 8;
+  schemaVersion: 9;
   contentVersion: string;
   gameVersion: string;
   buildId: string;
@@ -51,7 +52,7 @@ export function createEnvelope(input: {
   const envelope: SaveEnvelope = {
     format: SAVE_FORMAT,
     schemaVersion: CURRENT_SCHEMA_VERSION,
-    contentVersion: input.contentVersion ?? "8",
+    contentVersion: input.contentVersion ?? "9",
     gameVersion: __APP_VERSION__,
     buildId: __BUILD_ID__,
     profileId: input.profileId,
@@ -179,7 +180,7 @@ function migrateEnvelope(record: Record<string, unknown>): DecodeResult {
     };
     const toV3 = migrateLegacyToV3(migrated);
     return toV3.ok
-      ? migrateV7ToV8(
+      ? migrateToV9(
           migrateV6ToV7(
             migrateV5ToV6(
               migrateV4ToV5(
@@ -193,7 +194,7 @@ function migrateEnvelope(record: Record<string, unknown>): DecodeResult {
   if (record.schemaVersion === 1 && record.format === SAVE_FORMAT) {
     const toV3 = migrateLegacyToV3(record);
     return toV3.ok
-      ? migrateV7ToV8(
+      ? migrateToV9(
           migrateV6ToV7(
             migrateV5ToV6(
               migrateV4ToV5(
@@ -207,7 +208,7 @@ function migrateEnvelope(record: Record<string, unknown>): DecodeResult {
   if (record.schemaVersion === 2 && record.format === SAVE_FORMAT) {
     const toV3 = migrateV2ToV3(record);
     return toV3.ok
-      ? migrateV7ToV8(
+      ? migrateToV9(
           migrateV6ToV7(
             migrateV5ToV6(
               migrateV4ToV5(
@@ -219,11 +220,11 @@ function migrateEnvelope(record: Record<string, unknown>): DecodeResult {
       : toV3;
   }
   if (record.schemaVersion === 3 && record.format === SAVE_FORMAT)
-    return migrateV7ToV8(
+    return migrateToV9(
       migrateV6ToV7(migrateV5ToV6(migrateV4ToV5(migrateV3ToV4(record)))),
     );
   if (record.schemaVersion === 4 && record.format === SAVE_FORMAT)
-    return migrateV7ToV8(
+    return migrateToV9(
       migrateV6ToV7(
         migrateV5ToV6(
           migrateV4ToV5({
@@ -235,7 +236,7 @@ function migrateEnvelope(record: Record<string, unknown>): DecodeResult {
       ),
     );
   if (record.schemaVersion === 5 && record.format === SAVE_FORMAT)
-    return migrateV7ToV8(
+    return migrateToV9(
       migrateV6ToV7(
         migrateV5ToV6({
           ok: true,
@@ -245,7 +246,7 @@ function migrateEnvelope(record: Record<string, unknown>): DecodeResult {
       ),
     );
   if (record.schemaVersion === 6 && record.format === SAVE_FORMAT)
-    return migrateV7ToV8(
+    return migrateToV9(
       migrateV6ToV7({
         ok: true,
         value: record as unknown as SaveEnvelope,
@@ -253,7 +254,13 @@ function migrateEnvelope(record: Record<string, unknown>): DecodeResult {
       }),
     );
   if (record.schemaVersion === 7 && record.format === SAVE_FORMAT)
-    return migrateV7ToV8({
+    return migrateToV9({
+      ok: true,
+      value: record as unknown as SaveEnvelope,
+      migrated: false,
+    });
+  if (record.schemaVersion === 8 && record.format === SAVE_FORMAT)
+    return migrateV8ToV9({
       ok: true,
       value: record as unknown as SaveEnvelope,
       migrated: false,
@@ -467,6 +474,57 @@ function migrateV7ToV8(previous: DecodeResult): DecodeResult {
       ...record,
       schemaVersion: 8,
       contentVersion: "8",
+      gameState: initialized.value,
+    } as unknown as SaveEnvelope,
+    migrated: true,
+  };
+}
+
+function migrateToV9(previous: DecodeResult): DecodeResult {
+  return migrateV8ToV9(migrateV7ToV8(previous));
+}
+
+function migrateV8ToV9(previous: DecodeResult): DecodeResult {
+  if (!previous.ok) return previous;
+  const record = previous.value as unknown as Record<string, unknown>;
+  if (!isRecord(record.gameState))
+    return { ok: false, error: "Save game state is missing." };
+  const legacy = record.gameState;
+  if (
+    legacy.stateVersion !== 8 ||
+    !isRecord(legacy.accounts) ||
+    !Array.isArray(legacy.scheduledTasks) ||
+    !isRecord(legacy.realEstate) ||
+    !Array.isArray(legacy.realEstate.properties)
+  )
+    return { ok: false, error: "M10 game state cannot migrate to M11." };
+  const properties = legacy.realEstate.properties.map((property) =>
+    isRecord(property) ? { ...property, developedTypeId: null } : property,
+  );
+  const gameState = {
+    ...legacy,
+    stateVersion: 9,
+    realEstate: { ...legacy.realEstate, properties },
+    scheduledTasks: (legacy.scheduledTasks as unknown[]).filter(
+      (task) =>
+        !isRecord(task) ||
+        (task.kind !== "territory_update" &&
+          task.kind !== "development_completion"),
+    ),
+    territoryState: undefined,
+  } as unknown as GameState;
+  const initialized = initializeTerritory(gameState);
+  if (!initialized.ok)
+    return {
+      ok: false,
+      error: "M10 save cannot safely initialize territory accounts and state.",
+    };
+  return {
+    ok: true,
+    value: {
+      ...record,
+      schemaVersion: 9,
+      contentVersion: "9",
       gameState: initialized.value,
     } as unknown as SaveEnvelope,
     migrated: true,

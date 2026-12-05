@@ -9,6 +9,7 @@ import {
 import { recordLedgerTransaction } from "./ledger";
 import { currentPropertyPriceCents } from "./marketPricing";
 import { closeBusinessesForLeaseEnd } from "./businesses";
+import { propertyDefinitionForState } from "./propertyCatalog";
 import type {
   DomainError,
   GameState,
@@ -37,6 +38,7 @@ export function initializeRealEstateState(input: {
       forSale: definition.initiallyForSale,
       forLease: definition.initiallyForLease,
       bookValueCents: 0,
+      developedTypeId: null,
     }),
   );
   const leases: PropertyLease[] = [];
@@ -286,9 +288,7 @@ function buyProperty(
   command: Extract<PropertyCommand, { type: "buyProperty" }>,
   buyerOrganizationId?: string,
 ): Result<GameState> {
-  const definition = PROPERTY_DEFINITIONS.find(
-    (entry) => entry.id === command.propertyId,
-  );
+  const definition = propertyDefinitionForState(state, command.propertyId);
   const property = state.realEstate.properties.find(
     (entry) => entry.propertyId === command.propertyId,
   );
@@ -403,6 +403,17 @@ function sellProperty(
       "INVALID_PROPERTY",
       "Close the active business before selling its property.",
     );
+  if (
+    state.territoryState.developmentProjects.some(
+      (project) =>
+        project.propertyId === command.propertyId &&
+        project.status === "building",
+    )
+  )
+    return failure(
+      "INVALID_PROPERTY",
+      "A property cannot be sold while construction funds are reserved.",
+    );
   if (!property || property.ownerId !== state.playerId)
     return failure("INVALID_PROPERTY", "Only a property you own can be sold.");
   if (!Number.isSafeInteger(property.bookValueCents * PROPERTY_RESALE_BPS))
@@ -463,9 +474,7 @@ function leaseProperty(
   state: GameState,
   command: Extract<PropertyCommand, { type: "leaseProperty" }>,
 ): Result<GameState> {
-  const definition = PROPERTY_DEFINITIONS.find(
-    (entry) => entry.id === command.propertyId,
-  );
+  const definition = propertyDefinitionForState(state, command.propertyId);
   const property = state.realEstate.properties.find(
     (entry) => entry.propertyId === command.propertyId,
   );

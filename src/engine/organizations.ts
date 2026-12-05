@@ -154,6 +154,7 @@ export function initializeFactionProperties(
       forSale: false,
       forLease: false,
       bookValueCents: propertyDefinition.purchasePriceCents,
+      developedTypeId: null,
     });
     totalPropertyValueCents += propertyDefinition.purchasePriceCents;
     if (!Number.isSafeInteger(totalPropertyValueCents))

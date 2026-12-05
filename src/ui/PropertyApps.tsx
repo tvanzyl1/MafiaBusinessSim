@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   DISTRICT_DEFINITIONS,
   LEASE_DEPOSIT_DAYS,
@@ -5,8 +6,13 @@ import {
   PROPERTY_MARKET_OWNER_ID,
   PROPERTY_TYPE_DEFINITIONS,
 } from "../content/city";
+import {
+  DEVELOPMENT_BUILD_COST_CENTS_BY_PROPERTY,
+  DISTRICT_POPULATION_CAP_UNITS,
+} from "../content/territory";
 import type { PropertyCommand } from "../engine";
 import { currentPropertyPriceCents } from "../engine/marketPricing";
+import { propertyDefinitionForState } from "../engine/propertyCatalog";
 import type { SaveEnvelope } from "../persistence/save";
 
 type PropertyAction = PropertyCommand extends infer Command
@@ -26,6 +32,9 @@ export function CityMap({
   onSelectDistrict: (districtId: string) => void;
   onOpenProperties: () => void;
 }) {
+  const [mapLayer, setMapLayer] = useState<
+    "influence" | "demand" | "police" | "holdings"
+  >("influence");
   const state = envelope.gameState;
   const selectedDistrict = DISTRICT_DEFINITIONS.find(
     (district) => district.id === selectedDistrictId,
@@ -38,9 +47,24 @@ export function CityMap({
       <p className="eyebrow">VICE-NET / CITY MAP</p>
       <h1 id="city-map-heading">San Palmera district map</h1>
       <p className="intro">
-        The city is fixed across profiles. Select a district from the accessible
-        list to inspect its property market.
+        The city geography is fixed across profiles. Select a map layer and a
+        district to inspect public territory and market information.
       </p>
+      <div className="panel map-layer-control">
+        <label htmlFor="city-map-layer">Map layer</label>
+        <select
+          id="city-map-layer"
+          value={mapLayer}
+          onChange={(event) =>
+            setMapLayer(event.target.value as typeof mapLayer)
+          }
+        >
+          <option value="influence">Faction influence</option>
+          <option value="demand">Customer demand</option>
+          <option value="police">Police pressure</option>
+          <option value="holdings">Property and business holdings</option>
+        </select>
+      </div>
       <div className="city-map-layout">
         <div className="panel city-map-panel">
           <svg
@@ -52,7 +76,8 @@ export function CityMap({
             <title id="map-title">San Palmera district layout</title>
             <desc id="map-description">
               Twelve districts arranged in a four column by three row city grid.
-              Use the district list to select a district.
+              The selected {mapLayer} layer appears in each district. Use the
+              accessible district directory for full values.
             </desc>
             {DISTRICT_DEFINITIONS.map((district) => {
               const x = district.column * 100 + 4;
@@ -70,13 +95,22 @@ export function CityMap({
                   <text x={x + 48} y={y + 52} textAnchor="middle">
                     {district.name}
                   </text>
+                  <text
+                    className="map-district-value"
+                    x={x + 48}
+                    y={y + 72}
+                    textAnchor="middle"
+                  >
+                    {districtLayerShortLabel(state, district.id, mapLayer)}
+                  </text>
                 </g>
               );
             })}
           </svg>
           <p className="map-legend">
-            <span>Accessible now</span>
-            <span>Visible · locked</span>
+            <span>{mapLayerLabel(mapLayer)}</span>
+            <span>Solid outline · accessible</span>
+            <span>Dashed outline · locked</span>
           </p>
         </div>
         <div className="panel district-picker-panel">
@@ -98,6 +132,9 @@ export function CityMap({
                   <small>
                     {district.initiallyAccessible ? "Accessible" : "Locked"} ·{" "}
                     {parcelCount} parcels
+                  </small>
+                  <small>
+                    {districtLayerSummary(state, district.id, mapLayer)}
                   </small>
                 </button>
               );
@@ -122,6 +159,16 @@ export function CityMap({
             ? " Property records are available."
             : ""}
         </p>
+        <p className="map-layer-summary">
+          {districtLayerSummary(state, selectedDistrictId, mapLayer)}
+        </p>
+        <p className="muted">
+          Population proxy:{" "}
+          {state.territoryState.districtPopulationUnits[
+            selectedDistrictId
+          ]?.toLocaleString() ?? 0}{" "}
+          / {DISTRICT_POPULATION_CAP_UNITS.toLocaleString()} units.
+        </p>
         {!selectedDistrict.initiallyAccessible && (
           <p className="muted">{selectedDistrict.lockedReason}</p>
         )}
@@ -139,12 +186,14 @@ export function Properties({
   onSelectDistrict,
   loading,
   onCommand,
+  onDevelop,
 }: {
   envelope: SaveEnvelope;
   selectedDistrictId: string;
   onSelectDistrict: (districtId: string) => void;
   loading: boolean;
   onCommand: (command: PropertyAction) => void;
+  onDevelop: (propertyId: string) => void;
 }) {
   const state = envelope.gameState;
   const selectedDistrict = DISTRICT_DEFINITIONS.find(
@@ -213,9 +262,21 @@ export function Properties({
           const property = state.realEstate.properties.find(
             (entry) => entry.propertyId === definition.id,
           )!;
-          const type = PROPERTY_TYPE_DEFINITIONS.find(
-            (entry) => entry.id === definition.propertyTypeId,
+          const currentDefinition = propertyDefinitionForState(
+            state,
+            definition.id,
           )!;
+          const type = PROPERTY_TYPE_DEFINITIONS.find(
+            (entry) => entry.id === currentDefinition.propertyTypeId,
+          )!;
+          const developmentProject =
+            state.territoryState.developmentProjects.find(
+              (entry) => entry.propertyId === definition.id,
+            );
+          const buildCostCents =
+            DEVELOPMENT_BUILD_COST_CENTS_BY_PROPERTY[definition.id];
+          const isDevelopmentSite =
+            buildCostCents !== undefined && property.developedTypeId === null;
           const lease = state.realEstate.leases.find(
             (entry) =>
               entry.propertyId === definition.id && entry.status === "active",
@@ -276,6 +337,25 @@ export function Properties({
                   </small>
                 </div>
               )}
+              {isDevelopmentSite && (
+                <p className="notice summary">
+                  Predefined vacant parcel · development cost{" "}
+                  {formatMoney(buildCostCents)} · construction takes 7 game
+                  days.
+                </p>
+              )}
+              {developmentProject?.status === "building" && (
+                <p className="notice warning" role="status">
+                  Construction in progress · completion Day{" "}
+                  {dayNumber(developmentProject.dueMinute)}. Funds are reserved.
+                </p>
+              )}
+              {developmentProject?.status === "completed" && (
+                <p className="notice summary" role="status">
+                  Commercial development complete. This property can now host
+                  eligible businesses.
+                </p>
+              )}
               {!isAccessible && (
                 <p className="notice warning">
                   {selectedDistrict.lockedReason}
@@ -284,6 +364,23 @@ export function Properties({
               {isOwner ? (
                 <div className="property-actions">
                   <p className="muted">You own this property.</p>
+                  {isDevelopmentSite && (
+                    <button
+                      type="button"
+                      disabled={
+                        loading ||
+                        cash < buildCostCents ||
+                        developmentProject !== undefined
+                      }
+                      onClick={() => onDevelop(definition.id)}
+                    >
+                      {developmentProject
+                        ? "Development already started"
+                        : cash < buildCostCents
+                          ? `Develop · need ${formatMoney(buildCostCents - cash)} more`
+                          : `Start development · ${formatMoney(buildCostCents)}`}
+                    </button>
+                  )}
                   <button
                     type="button"
                     disabled={loading}
@@ -392,6 +489,105 @@ export function Properties({
         </section>
       )}
     </section>
+  );
+}
+
+type CityMapLayer = "influence" | "demand" | "police" | "holdings";
+
+function districtLayerShortLabel(
+  state: SaveEnvelope["gameState"],
+  districtId: string,
+  layer: CityMapLayer,
+): string {
+  if (layer === "demand")
+    return `${Math.round((state.rivalEconomyState.districtDemandBps[districtId] ?? 10_000) / 100)}% demand`;
+  if (layer === "police")
+    return `${state.eventSystem.districtHeat[districtId] ?? 0} heat`;
+  if (layer === "holdings") {
+    const propertyCount = state.realEstate.properties.filter((property) =>
+      PROPERTY_DEFINITIONS.some(
+        (definition) =>
+          definition.id === property.propertyId &&
+          definition.districtId === districtId &&
+          property.ownerId === state.playerId,
+      ),
+    ).length;
+    const businessCount = state.businessState.businesses.filter(
+      (business) =>
+        business.status === "active" &&
+        PROPERTY_DEFINITIONS.some(
+          (definition) =>
+            definition.id === business.propertyId &&
+            definition.districtId === districtId,
+        ),
+    ).length;
+    return `${propertyCount} owned · ${businessCount} shops`;
+  }
+  const top = Object.entries(
+    state.territoryState.districtInfluence[districtId]?.shares ?? {},
+  )
+    .filter(([id]) => id !== "independent")
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+  return top ? `${top[1]}% influence` : "Independent 100%";
+}
+
+function districtLayerSummary(
+  state: SaveEnvelope["gameState"],
+  districtId: string,
+  layer: CityMapLayer,
+): string {
+  if (layer === "influence") {
+    const influence = state.territoryState.districtInfluence[districtId];
+    if (!influence) return "Influence data unavailable.";
+    const leaders = Object.entries(influence.shares)
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 2)
+      .map(([id, share]) => `${territoryName(state, id)} ${share}%`)
+      .join(" · ");
+    return `${leaders}${influence.contested ? " · Contested" : ""}${influence.dominantOrganizationId ? ` · Dominant: ${territoryName(state, influence.dominantOrganizationId)}` : ""}`;
+  }
+  if (layer === "demand")
+    return `Customer demand index ${Math.round((state.rivalEconomyState.districtDemandBps[districtId] ?? 10_000) / 100)}%.`;
+  if (layer === "police")
+    return `Abstract police pressure: ${state.eventSystem.districtHeat[districtId] ?? 0} / 100.`;
+  const owned = state.realEstate.properties.filter((property) =>
+    PROPERTY_DEFINITIONS.some(
+      (definition) =>
+        definition.id === property.propertyId &&
+        definition.districtId === districtId &&
+        property.ownerId === state.playerId,
+    ),
+  ).length;
+  const businesses = state.businessState.businesses.filter(
+    (business) =>
+      business.status === "active" &&
+      PROPERTY_DEFINITIONS.some(
+        (definition) =>
+          definition.id === business.propertyId &&
+          definition.districtId === districtId,
+      ),
+  ).length;
+  return `Player owned parcels: ${owned}; active businesses: ${businesses}.`;
+}
+
+function mapLayerLabel(layer: CityMapLayer): string {
+  return {
+    influence: "Influence percentages; contested districts are labelled",
+    demand: "Demand index relative to baseline 100%",
+    police: "Abstract local pressure from 0 to 100",
+    holdings: "Player holdings and active businesses",
+  }[layer];
+}
+
+function territoryName(state: SaveEnvelope["gameState"], id: string): string {
+  return (
+    state.organizationState.organizations.find(
+      (organization) => organization.organizationId === id,
+    )?.name ??
+    state.territoryState.minorFactions.find(
+      (faction) => faction.organizationId === id,
+    )?.name ??
+    (id === "independent" ? "Independent" : id)
   );
 }
 

@@ -27,10 +27,10 @@ describe("headless engine smoke simulation", () => {
       expect(validateState(state).ok).toBe(true);
     }
     expect(state.clockMinute).toBe(43_200);
-    expect(state.accounts["account.player.cash"]?.balanceCents).toBe(500);
+    expect(state.accounts["account.player.cash"]?.balanceCents).toBe(0);
     expect(state.personal.arrearsCents).toBe(138_000);
-    expect(state.scheduledTasks).toHaveLength(10);
-    expect(state.journal).toHaveLength(3_482);
+    expect(state.scheduledTasks).toHaveLength(11);
+    expect(state.journal).toHaveLength(3_496);
     expect(
       state.businessState.businesses.some(
         (business) => business.status === "active",
@@ -40,6 +40,6 @@ describe("headless engine smoke simulation", () => {
       state.journal.filter(
         (transaction) => transaction.cause === "event_resolution",
       ),
-    ).toHaveLength(8);
+    ).toHaveLength(22);
   });
 });

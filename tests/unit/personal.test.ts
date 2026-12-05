@@ -234,12 +234,12 @@ describe("M04 personal economy and progression", () => {
     expect(firstDay.ok).toBe(true);
     if (!firstDay.ok) return;
     expect(firstDay.value.accounts["account.player.cash"]?.balanceCents).toBe(
-      750,
+      0,
     );
-    expect(firstDay.value.personal.arrearsCents).toBe(5_000);
+    expect(firstDay.value.personal.arrearsCents).toBe(4_000);
     expect(
       firstDay.value.accounts["account.player.arrears"]?.balanceCents,
-    ).toBe(-5_000);
+    ).toBe(-4_000);
 
     const fallback = execute(firstDay.value, {
       type: "startJob",
@@ -264,15 +264,13 @@ describe("M04 personal economy and progression", () => {
     });
     expect(payment.ok).toBe(true);
     if (!payment.ok) return;
-    expect(payment.value.personal.arrearsCents).toBe(2_500);
-    expect(payment.value.accounts["account.player.cash"]?.balanceCents).toBe(
-      750,
-    );
+    expect(payment.value.personal.arrearsCents).toBe(1_500);
+    expect(payment.value.accounts["account.player.cash"]?.balanceCents).toBe(0);
 
     const laterCosts = advance(payment.value, 2_880);
     expect(laterCosts.ok).toBe(true);
     if (!laterCosts.ok) return;
-    expect(laterCosts.value.personal.arrearsCents).toBe(6_000);
+    expect(laterCosts.value.personal.arrearsCents).toBe(5_000);
     expect(validateState(laterCosts.value).ok).toBe(true);
   });
 

@@ -195,8 +195,7 @@ test("selects a district and leases an available property from the city market",
     page.getByRole("heading", { name: "San Palmera district map" }),
   ).toBeVisible();
   const portDistrict = page.getByRole("button", {
-    name: "Port District Locked · 2 parcels",
-    exact: true,
+    name: /Port District Locked · 2 parcels/,
   });
   await portDistrict.focus();
   await page.keyboard.press("Enter");
@@ -289,7 +288,7 @@ test("shows same-origin updates and saves before the reload", async ({
       body: JSON.stringify({
         appVersion: "0.2.0",
         buildId: "next-build",
-        schemaVersion: 8,
+        schemaVersion: 9,
       }),
     }),
   );

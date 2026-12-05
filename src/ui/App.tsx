@@ -13,6 +13,7 @@ import type {
   WorkforceCommand,
   EventCommand,
   OrganizationCommand,
+  DevelopmentCommand,
 } from "../engine";
 import { CityMap, Properties } from "./PropertyApps";
 import { Businesses } from "./BusinessApps";
@@ -62,6 +63,12 @@ type EventAction = EventCommand extends infer Command
     : never
   : never;
 type OrganizationAction = OrganizationCommand extends infer Command
+  ? Command extends { requestId: string }
+    ? Omit<Command, "requestId">
+    : never
+  : never;
+
+type DevelopmentAction = DevelopmentCommand extends infer Command
   ? Command extends { requestId: string }
     ? Omit<Command, "requestId">
     : never
@@ -249,6 +256,14 @@ export function App() {
   }
 
   function issueOrganization(command: OrganizationAction) {
+    if (!activeProfile) return;
+    void issueCommand({
+      ...command,
+      requestId: `ui:${activeProfile.profileId}:${command.type}:${activeProfile.revision}`,
+    } as Command);
+  }
+
+  function issueDevelopment(command: DevelopmentAction) {
     if (!activeProfile) return;
     void issueCommand({
       ...command,
@@ -568,6 +583,9 @@ export function App() {
               onSelectDistrict={setSelectedDistrictId}
               loading={loading || readOnly}
               onCommand={issuePersonal}
+              onDevelop={(propertyId) =>
+                issueDevelopment({ type: "developProperty", propertyId })
+              }
             />
           ) : route === "businesses" ? (
             <Businesses
