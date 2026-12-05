@@ -486,10 +486,84 @@ h2 {
   gap: 0.75rem;
   margin-bottom: 1rem;
 }
+.map-layer-control select,
+.property-toolbar select {
+  min-width: 0;
+  max-width: 100%;
+}
 .map-district-value {
   font-size: 7px !important;
   fill: var(--gold) !important;
 }
+.management-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0.75rem;
+}
+
+.management-summary .panel span,
+.management-summary .panel strong {
+  display: block;
+}
+
+.management-summary .panel span {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+}
+
+.management-summary .panel strong {
+  font-size: 1.5rem;
+  margin-top: 0.25rem;
+}
+
+.management-division {
+  margin-top: 1.5rem;
+}
+
+.management-business-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 1rem;
+}
+
+.management-business dl > div,
+.management-exception {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.management-business dt {
+  color: var(--text-muted);
+}
+
+.management-business dd {
+  margin: 0;
+  text-align: right;
+}
+
+.management-business select {
+  display: block;
+  width: 100%;
+  margin: 0.5rem 0;
+}
+
+.management-business button,
+.management-exception button {
+  margin-top: 0.75rem;
+}
+
+.management-exception p {
+  margin: 0.25rem 0;
+}
+
+.manager-policy-status {
+  color: var(--accent);
+  font-weight: 700;
+}
+
 .map-layer-summary {
   color: var(--turquoise);
   font-weight: 600;

@@ -23,6 +23,7 @@ import {
 import { settleRivalDecisionTask } from "./rivals";
 import { settleTerritoryUpdateTask } from "./territory";
 import { settleDevelopmentCompletionTask } from "./development";
+import { settleManagementReviewTask } from "./management";
 
 type MutationResult = Result<GameState>;
 
@@ -248,7 +249,9 @@ export function advanceTime(
                             ? settleDevelopmentCompletionTask(draft, task)
                             : task.kind === "heat_recovery"
                               ? settleHeatRecoveryTask(draft, task)
-                              : settlePoliceClosureTask(draft, task);
+                              : task.kind === "management_review"
+                                ? settleManagementReviewTask(draft, task)
+                                : settlePoliceClosureTask(draft, task);
     if (!processed.ok)
       return fail(state, processed.error.code, processed.error.message);
     draft = processed.value;

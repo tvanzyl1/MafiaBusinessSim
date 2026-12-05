@@ -233,8 +233,15 @@ export function settleBusinessHourBatch(
           employee.role === "worker" &&
           employee.assignedBusinessId === business.businessId,
       ).length;
+      const conditionCapacity = Math.floor(
+        (nominal * business.equipmentCondition) / 100,
+      );
       return Math.min(
-        nominal * business.staffingUnits + workers * WORKER_CUSTOMERS_PER_HOUR,
+        conditionCapacity * business.staffingUnits +
+          workers *
+            Math.floor(
+              (WORKER_CUSTOMERS_PER_HOUR * business.equipmentCondition) / 100,
+            ),
         stockCap,
       );
     });
@@ -459,6 +466,7 @@ function establishBusiness(
     stockCostCents: 0,
     staffingUnits: 1,
     upgradeLevel: 0,
+    equipmentCondition: 100,
     arrearsCents: 0,
     nextTradeMinute,
     customersServed: 0,
@@ -858,6 +866,17 @@ function closeBusiness(
             : employee,
         ),
       },
+      managementState: {
+        ...draft.managementState,
+        policies: draft.managementState.policies.filter(
+          (policy) => policy.businessId !== business.businessId,
+        ),
+        exceptions: draft.managementState.exceptions.map((exception) =>
+          exception.businessId === business.businessId
+            ? { ...exception, status: "resolved" as const }
+            : exception,
+        ),
+      },
     },
   };
 }
@@ -1048,6 +1067,17 @@ function sellBusiness(
             : employee,
         ),
       },
+      managementState: {
+        ...sold.value.managementState,
+        policies: sold.value.managementState.policies.filter(
+          (policy) => policy.businessId !== business.businessId,
+        ),
+        exceptions: sold.value.managementState.exceptions.map((exception) =>
+          exception.businessId === business.businessId
+            ? { ...exception, status: "resolved" as const }
+            : exception,
+        ),
+      },
     },
   };
 }
@@ -1189,6 +1219,9 @@ export function validateBusinessState(state: GameState): boolean {
       !Number.isSafeInteger(business.upgradeLevel) ||
       business.upgradeLevel < 0 ||
       business.upgradeLevel > BUSINESS_MAX_UPGRADE_LEVEL ||
+      !Number.isSafeInteger(business.equipmentCondition) ||
+      business.equipmentCondition < 0 ||
+      business.equipmentCondition > 100 ||
       !Number.isSafeInteger(business.arrearsCents) ||
       business.arrearsCents < 0 ||
       !Number.isSafeInteger(business.nextTradeMinute) ||

@@ -173,7 +173,7 @@ describe("M01 deterministic engine", () => {
     expect(
       result.value.journal.slice(3).map((transaction) => transaction.requestId),
     ).toEqual(expectedRequestIds);
-    expect(result.value.scheduledTasks).toHaveLength(8);
+    expect(result.value.scheduledTasks).toHaveLength(9);
     expect(
       result.value.scheduledTasks.every((task) => task.dueMinute > 10),
     ).toBe(true);

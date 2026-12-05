@@ -470,6 +470,18 @@ function dismiss(
       (id) => id !== e.employeeId,
     ),
   }));
+  const affectedPolicies = state.managementState.policies.filter(
+    (policy) => policy.managerEmployeeId === e.employeeId && policy.enabled,
+  );
+  const managerExceptions = affectedPolicies.map((policy) => ({
+    exceptionId: `${policy.businessId}:manager_missing:${Math.floor(state.clockMinute / 1_440) * 1_440}`,
+    businessId: policy.businessId,
+    action: "manager_missing" as const,
+    reason:
+      "The assigned manager left employment. Automation was paused for owner review.",
+    createdMinute: state.clockMinute,
+    status: "open" as const,
+  }));
   return {
     ok: true,
     value: {
@@ -493,6 +505,23 @@ function dismiss(
               }
             : x,
         ),
+      },
+      managementState: {
+        ...state.managementState,
+        policies: state.managementState.policies.map((policy) =>
+          policy.managerEmployeeId === e.employeeId
+            ? { ...policy, enabled: false }
+            : policy,
+        ),
+        exceptions: [
+          ...state.managementState.exceptions,
+          ...managerExceptions.filter(
+            (exception) =>
+              !state.managementState.exceptions.some(
+                (entry) => entry.exceptionId === exception.exceptionId,
+              ),
+          ),
+        ],
       },
     },
   };

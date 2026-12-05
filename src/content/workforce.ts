@@ -1,6 +1,12 @@
 import { BUSINESS_DEFINITIONS } from "./business";
 
-export type EmployeeRole = "worker" | "driver" | "security";
+export type EmployeeRole =
+  | "worker"
+  | "driver"
+  | "security"
+  | "supervisor"
+  | "business_manager"
+  | "division_manager";
 
 export type EmployeeDefinition = {
   id: string;
@@ -46,6 +52,30 @@ export const EMPLOYEE_DEFINITIONS: readonly EmployeeDefinition[] = [
     role: "security",
     dailyWageCents: 3_200,
   },
+  {
+    id: "employee.elaine-warner",
+    name: "Elaine Warner",
+    role: "supervisor",
+    dailyWageCents: 5_000,
+  },
+  {
+    id: "employee.raymond-bishop",
+    name: "Raymond Bishop",
+    role: "business_manager",
+    dailyWageCents: 7_500,
+  },
+  {
+    id: "employee.nina-dawson",
+    name: "Nina Dawson",
+    role: "business_manager",
+    dailyWageCents: 8_000,
+  },
+  {
+    id: "employee.malcolm-reed",
+    name: "Malcolm Reed",
+    role: "division_manager",
+    dailyWageCents: 12_000,
+  },
 ];
 
 export const WORKER_CUSTOMERS_PER_HOUR = 2;
@@ -88,7 +118,14 @@ export function validateWorkforceContent(): string[] {
       ids.has(employee.id) ||
       !employee.id.trim() ||
       !employee.name.trim() ||
-      !["worker", "driver", "security"].includes(employee.role) ||
+      ![
+        "worker",
+        "driver",
+        "security",
+        "supervisor",
+        "business_manager",
+        "division_manager",
+      ].includes(employee.role) ||
       !Number.isSafeInteger(employee.dailyWageCents) ||
       employee.dailyWageCents <= 0
     )

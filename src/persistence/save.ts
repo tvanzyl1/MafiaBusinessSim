@@ -15,14 +15,15 @@ import {
   initializeRivalEconomy,
 } from "../engine/rivals";
 import { initializeTerritory } from "../engine/territory";
+import { initializeManagement } from "../engine/management";
 
 export const SAVE_FORMAT = "neon-syndicate-save";
-export const CURRENT_SCHEMA_VERSION = 9;
+export const CURRENT_SCHEMA_VERSION = 10;
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 
 export type SaveEnvelope = {
   format: typeof SAVE_FORMAT;
-  schemaVersion: 9;
+  schemaVersion: 10;
   contentVersion: string;
   gameVersion: string;
   buildId: string;
@@ -260,7 +261,15 @@ function migrateEnvelope(record: Record<string, unknown>): DecodeResult {
       migrated: false,
     });
   if (record.schemaVersion === 8 && record.format === SAVE_FORMAT)
-    return migrateV8ToV9({
+    return migrateV9ToV10(
+      migrateV8ToV9({
+        ok: true,
+        value: record as unknown as SaveEnvelope,
+        migrated: false,
+      }),
+    );
+  if (record.schemaVersion === 9 && record.format === SAVE_FORMAT)
+    return migrateV9ToV10({
       ok: true,
       value: record as unknown as SaveEnvelope,
       migrated: false,
@@ -481,7 +490,7 @@ function migrateV7ToV8(previous: DecodeResult): DecodeResult {
 }
 
 function migrateToV9(previous: DecodeResult): DecodeResult {
-  return migrateV8ToV9(migrateV7ToV8(previous));
+  return migrateV9ToV10(migrateV8ToV9(migrateV7ToV8(previous)));
 }
 
 function migrateV8ToV9(previous: DecodeResult): DecodeResult {
@@ -525,6 +534,57 @@ function migrateV8ToV9(previous: DecodeResult): DecodeResult {
       ...record,
       schemaVersion: 9,
       contentVersion: "9",
+      gameState: initialized.value,
+    } as unknown as SaveEnvelope,
+    migrated: true,
+  };
+}
+
+function migrateV9ToV10(previous: DecodeResult): DecodeResult {
+  if (!previous.ok) return previous;
+  const record = previous.value as unknown as Record<string, unknown>;
+  if (!isRecord(record.gameState))
+    return { ok: false, error: "Save game state is missing." };
+  const legacy = record.gameState;
+  if (
+    legacy.stateVersion !== 9 ||
+    !isRecord(legacy.accounts) ||
+    !Array.isArray(legacy.scheduledTasks) ||
+    !isRecord(legacy.businessState) ||
+    !Array.isArray(legacy.businessState.businesses)
+  )
+    return { ok: false, error: "M11 game state cannot migrate to M12." };
+  const accounts = { ...legacy.accounts };
+  accounts["account.expense.business_maintenance"] ??= {
+    id: "account.expense.business_maintenance",
+    currency: "USD",
+    balanceCents: 0,
+  };
+  const businesses = legacy.businessState.businesses.map((business) =>
+    isRecord(business) ? { ...business, equipmentCondition: 100 } : business,
+  );
+  const gameState = {
+    ...legacy,
+    stateVersion: 10,
+    accounts,
+    businessState: { ...legacy.businessState, businesses },
+    scheduledTasks: (legacy.scheduledTasks as unknown[]).filter(
+      (task) => !isRecord(task) || task.kind !== "management_review",
+    ),
+    managementState: undefined,
+  } as unknown as GameState;
+  const initialized = initializeManagement(gameState);
+  if (!initialized.ok)
+    return {
+      ok: false,
+      error: "M11 save cannot safely initialize manager policy state.",
+    };
+  return {
+    ok: true,
+    value: {
+      ...record,
+      schemaVersion: 10,
+      contentVersion: "10",
       gameState: initialized.value,
     } as unknown as SaveEnvelope,
     migrated: true,

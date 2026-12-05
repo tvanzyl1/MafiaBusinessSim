@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — M12 earned delegation and automation
+
+- Added supervisor, business manager and division manager roles; six-hour virtual management reviews; bounded reorder, equipment repair, worker replacement and price policies with daily budgets; and deduplicated owner attention exceptions.
+- Added a management by exception dashboard with division views, owner pause controls and manager replacement. Existing business lifecycle, payroll and supplier accounting remain the settlement path; save schema 9 migrates to schema 10.
+
 ## Unreleased — M11 territory and development
 
 - Added daily district influence scores and normalized shares, dominance and contested states, bounded seeded minor faction emergence and ledger-funded upkeep/collapse, faction relationships, and dispute-aware event eligibility.

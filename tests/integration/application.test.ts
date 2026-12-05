@@ -122,6 +122,6 @@ describe("application clock and command persistence", () => {
     expect(repeated.value.accounts["account.player.cash"]?.balanceCents).toBe(
       1_050,
     );
-    expect(reloaded.gameState.scheduledTasks).toHaveLength(8);
+    expect(reloaded.gameState.scheduledTasks).toHaveLength(9);
   });
 });

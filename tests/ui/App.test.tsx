@@ -75,6 +75,13 @@ describe("VICE-NET profiles and shell", () => {
       screen.getByRole("heading", { name: "Business exchange" }),
     ).toBeInTheDocument();
     expect(screen.getByText(/Buy or lease an accessible/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Management" }));
+    expect(
+      screen.getByRole("heading", { name: "Management by exception" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "No businesses to manage" }),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Messages" }));
     expect(
       screen.getByRole("heading", { name: "Decision inbox" }),

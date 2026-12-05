@@ -12,6 +12,7 @@ import {
   initializeRivalEconomy,
 } from "./rivals";
 import { initializeTerritory } from "./territory";
+import { initializeManagement } from "./management";
 import type { GameDifficulty, GameState, Result } from "./types";
 
 export function createInitialState(options: {
@@ -131,6 +132,11 @@ export function createInitialState(options: {
       currency: "USD" as const,
       balanceCents: 0,
     },
+    "account.expense.business_maintenance": {
+      id: "account.expense.business_maintenance",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
     "account.expense.business_closure": {
       id: "account.expense.business_closure",
       currency: "USD" as const,
@@ -236,9 +242,17 @@ export function createInitialState(options: {
       districtPopulationUnits: {},
       developmentProjects: [],
     },
+    managementState: {
+      policies: [],
+      exceptions: [],
+      budgetUsage: [],
+      nextReviewMinute: 360,
+    },
   };
   const withFactionProperties = initializeFactionProperties(initial);
   if (!withFactionProperties.ok) return withFactionProperties;
   const withRivals = initializeRivalEconomy(withFactionProperties.value);
-  return withRivals.ok ? initializeTerritory(withRivals.value) : withRivals;
+  if (!withRivals.ok) return withRivals;
+  const territory = initializeTerritory(withRivals.value);
+  return territory.ok ? initializeManagement(territory.value) : territory;
 }

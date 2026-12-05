@@ -1,15 +1,15 @@
 # Development status
 
-Status: M11 implementation complete; awaiting owner acceptance.
-Active milestone: M11. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10.
+Status: M12 implementation complete; awaiting owner acceptance.
+Active milestone: M12. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11.
 
 | Item                                   | Status                                                                                                                                                                                                       |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Game concept and confirmed decisions   | Documented                                                                                                                                                                                                   |
 | Provisional tuning and design defaults | Documented; not playtested                                                                                                                                                                                   |
 | Repository/tooling                     | Implemented: Node 24 pin, npm lockfile, strict TypeScript, React/Vite/Zustand, lint/format and test scripts                                                                                                  |
-| Simulation and UI                      | M01 deterministic engine; M04 personal economy; M05 city/property market; M06 businesses; M07 crew/logistics; M08 events and police pressure; M09 organizations; M10 rival economies and competitive markets; M11 territory and development |
-| Saves/migrations                       | M02 local versioned slots; schema 1→2 through M08 schema 5→6, M09 schema 6→7, M10 schema 7→8, M11 schema 8→9                                                                                                  |
+| Simulation and UI                      | M01 deterministic engine; M04 personal economy; M05 city/property market; M06 businesses; M07 crew/logistics; M08 events and police pressure; M09 organizations; M10 rival economies and competitive markets; M11 territory and development; M12 managers and automation |
+| Saves/migrations                       | M02 local versioned slots; schema 1→2 through M08 schema 5→6, M09 schema 6→7, M10 schema 7→8, M11 schema 8→9; M12 migration in progress                                                                         |
 | CI and deployment                      | CI validation; manual Pages workflow deploys validated `dist` through the `github-pages` environment                                                                                                           |
 | Automated tests                        | M11 `$env:CI='true'; npm run validate` passed: 82 unit/UI, 21 integration, 1 simulation and 11 E2E tests                                                                                                     |
 
@@ -34,7 +34,28 @@ Limitations and open items: P29 values are provisional and need M15 balance revi
 
 Acceptance checklist: shares normalize to 100; daily decay recalculates dominance; geography remains fixed between seeds; development is limited to predefined parcels, blocks duplicate builds and occupancy conflicts, and preserves property/account reconciliation; minor emergence and collapse use bounded capacity and balanced accounts; relationship disputes gate district events; the map has a text legend, labeled layer control, accessible district directory and named SVG description. All automated criteria passed.
 
-Stop for owner acceptance. If accepted, M12 is next; do not start M12 before approval.
+## M11 acceptance — 2026-12-05
+
+Owner accepted M11 and authorized progression to M12.
+
+## M12 implementation handoff — 2026-12-05
+
+Implemented six-hour virtual-time management reviews, supervisor/business/division manager roles, bounded reorder/repair/replacement/pricing policies, daily automation budgets, deduplicated management exceptions, owner pause/override controls, and an executive dashboard with division views. Automated supply uses the existing supplier and business settlement paths; management cannot sell assets or borrow. Managed open business equipment degrades once per game day. Save schema 9 migrates to schema 10 while preserving existing businesses and adding default equipment condition and management state. P30 records the initial balance and policy defaults as provisional.
+
+Files added: `src/content/management.ts`, `src/engine/management.ts`, `src/ui/ManagementApp.tsx`, `tests/unit/management.test.ts`, and `tests/ui/ManagementApp.test.tsx`. Updated: management roles/workforce, businesses, engine commands/state/types/validation, save migration and version metadata, app navigation/styles, unit/integration/persistence/simulation/E2E coverage, `tests/README.md`, P30 in `docs/24_DECISION_REGISTER.md`, `CHANGELOG.md`, README and this status file.
+
+Actual checks:
+
+- `npm run validate` — exit 0. Lint, format, strict typecheck; 86 unit/UI tests; 22 integration/persistence tests; 1 deterministic simulation; production build and deployment artifact check; 11 Playwright E2E tests.
+- Management tests cover offline replenishment and automatic replacement, concurrent daily budget enforcement, insufficient cash exceptions without repeated retry, repair and bounded pricing, manager dismissal/replacement, owner pause/override, and no manager-authorized sale or loan. UI tests cover a 20-business dashboard. Save tests cover schema 9→10 and prior schema migration paths.
+- Constrained map/property dropdowns to their container widths and stabilized the property-market viewport E2E check by waiting for the selected view and polling the rendered document width after resize. The strict `scrollWidth <= viewport` condition passed 10 consecutive focused runs and the full E2E suite.
+- Manual desktop browser and physical mobile smoke checks were not performed. Playwright ran headless; this milestone has no dedicated E2E flow exercising management interactions. No Pages workflow was dispatched and no deployment occurred.
+
+Limitations and open items: P30 tuning and role salaries are provisional for M15 review. Automated maintenance changes managed open businesses only; un-managed businesses do not degrade. The production bundle reports a chunk slightly above 500 kB; build succeeds, but code splitting may be considered separately. A manager must be assigned in the relevant role for automation; owner controls remain available. No material confirmed design decision was changed.
+
+Acceptance checklist: scheduled offline automation uses virtual-time reviews and shared settlement paths; spending is bounded by the daily budget; insufficient funds create a bounded, deduplicated exception with no runaway retry; managers can be replaced and policies paused/overridden; managers cannot sell assets or borrow; the dashboard renders 20 businesses and division views. All automated criteria passed. Manual desktop/mobile smoke remains unverified.
+
+Handoff: M12 implementation and automated validation are complete. Await owner acceptance before starting M13.
 
 ## GitHub Pages deployment maintenance — 2026-12-05
 

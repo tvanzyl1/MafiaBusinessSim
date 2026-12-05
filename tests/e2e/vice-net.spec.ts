@@ -204,25 +204,25 @@ test("selects a district and leases an available property from the city market",
     page.getByText("Access opens with later city progression."),
   ).toBeVisible();
   await page.setViewportSize({ width: 320, height: 800 });
-  const mapDimensions = await page.evaluate(() => ({
-    pageWidth: document.documentElement.scrollWidth,
-    viewportWidth: innerWidth,
-  }));
-  expect(mapDimensions.pageWidth).toBeLessThanOrEqual(
-    mapDimensions.viewportWidth,
-  );
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      ),
+    )
+    .toBeLessThanOrEqual(0);
   await page.getByRole("button", { name: "View district properties" }).click();
   await page.getByLabel("Browse district").selectOption("district.southside");
-  const propertyDimensions = await page.evaluate(() => ({
-    pageWidth: document.documentElement.scrollWidth,
-    viewportWidth: innerWidth,
-  }));
-  expect(propertyDimensions.pageWidth).toBeLessThanOrEqual(
-    propertyDimensions.viewportWidth,
-  );
   await expect(
     page.getByRole("heading", { name: "Southside Market Stall" }),
   ).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      ),
+    )
+    .toBeLessThanOrEqual(0);
   await expect(
     page
       .locator(".property-card")
@@ -288,7 +288,7 @@ test("shows same-origin updates and saves before the reload", async ({
       body: JSON.stringify({
         appVersion: "0.2.0",
         buildId: "next-build",
-        schemaVersion: 9,
+        schemaVersion: 10,
       }),
     }),
   );

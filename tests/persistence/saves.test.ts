@@ -163,7 +163,7 @@ describe("local save envelope and profile storage", () => {
     expect(migrated).toMatchObject({
       ok: true,
       migrated: true,
-      value: { schemaVersion: 9, contentVersion: "9", buildId: "pre-m00" },
+      value: { schemaVersion: 10, contentVersion: "10", buildId: "pre-m00" },
     });
     expect(
       decodeSave(JSON.stringify({ ...source, schemaVersion: 99 })),
@@ -207,7 +207,7 @@ describe("local save envelope and profile storage", () => {
     const migrated = decodeSave(JSON.stringify(legacy));
     expect(migrated).toMatchObject({ ok: true, migrated: true });
     if (!migrated.ok) return;
-    expect(migrated.value.schemaVersion).toBe(9);
+    expect(migrated.value.schemaVersion).toBe(10);
     expect(
       migrated.value.gameState.accounts["account.player.cash"]?.balanceCents,
     ).toBe(source.gameState.accounts["account.player.cash"]?.balanceCents);
@@ -215,13 +215,13 @@ describe("local save envelope and profile storage", () => {
     expect(
       migrated.value.gameState.personal.contacts.map((contact) => contact.id),
     ).toEqual(["contact.eddie-mechanic"]);
-    expect(migrated.value.gameState.stateVersion).toBe(9);
+    expect(migrated.value.gameState.stateVersion).toBe(10);
     expect(
       migrated.value.gameState.organizationState.organizations,
     ).toHaveLength(4);
     expect(migrated.value.gameState.personal.streetReputation).toBe(0);
     expect(migrated.value.gameState.realEstate.properties).toHaveLength(27);
-    expect(migrated.value.gameState.scheduledTasks).toHaveLength(8);
+    expect(migrated.value.gameState.scheduledTasks).toHaveLength(9);
   });
 
   it("migrates an M04 schema 2 save and preserves cash and personal progress", () => {
@@ -251,7 +251,7 @@ describe("local save envelope and profile storage", () => {
     const migrated = decodeSave(JSON.stringify(legacy));
     expect(migrated).toMatchObject({ ok: true, migrated: true });
     if (!migrated.ok) return;
-    expect(migrated.value.schemaVersion).toBe(9);
+    expect(migrated.value.schemaVersion).toBe(10);
     expect(migrated.value.gameState.personal.playerName).toBe("Test Profile");
     expect(
       migrated.value.gameState.accounts["account.player.cash"]?.balanceCents,
@@ -287,8 +287,8 @@ describe("local save envelope and profile storage", () => {
     const migrated = decodeSave(JSON.stringify(legacy));
     expect(migrated).toMatchObject({ ok: true, migrated: true });
     if (!migrated.ok) return;
-    expect(migrated.value.schemaVersion).toBe(9);
-    expect(migrated.value.gameState.stateVersion).toBe(9);
+    expect(migrated.value.schemaVersion).toBe(10);
+    expect(migrated.value.gameState.stateVersion).toBe(10);
     expect(migrated.value.gameState.businessState.businesses).toEqual([]);
     expect(
       migrated.value.gameState.accounts["account.player.cash"]?.balanceCents,
@@ -315,8 +315,8 @@ describe("local save envelope and profile storage", () => {
     const migrated = decodeSave(JSON.stringify(old));
     expect(migrated).toMatchObject({ ok: true, migrated: true });
     if (!migrated.ok) return;
-    expect(migrated.value.schemaVersion).toBe(9);
-    expect(migrated.value.gameState.stateVersion).toBe(9);
+    expect(migrated.value.schemaVersion).toBe(10);
+    expect(migrated.value.gameState.stateVersion).toBe(10);
     expect(migrated.value.gameState.workforceState.employees).toEqual([]);
     expect(
       migrated.value.gameState.accounts["account.player.cash"]?.balanceCents,
@@ -348,8 +348,8 @@ describe("local save envelope and profile storage", () => {
     const migrated = decodeSave(JSON.stringify(old));
     expect(migrated).toMatchObject({ ok: true, migrated: true });
     if (!migrated.ok) return;
-    expect(migrated.value.schemaVersion).toBe(9);
-    expect(migrated.value.gameState.stateVersion).toBe(9);
+    expect(migrated.value.schemaVersion).toBe(10);
+    expect(migrated.value.gameState.stateVersion).toBe(10);
     expect(migrated.value.gameState.eventSystem.events).toEqual([]);
     expect(
       migrated.value.gameState.scheduledTasks.filter(
@@ -382,8 +382,8 @@ describe("local save envelope and profile storage", () => {
     const migrated = decodeSave(JSON.stringify(old));
     expect(migrated).toMatchObject({ ok: true, migrated: true });
     if (!migrated.ok) return;
-    expect(migrated.value.schemaVersion).toBe(9);
-    expect(migrated.value.gameState.stateVersion).toBe(9);
+    expect(migrated.value.schemaVersion).toBe(10);
+    expect(migrated.value.gameState.stateVersion).toBe(10);
     expect(
       migrated.value.gameState.organizationState.organizations,
     ).toHaveLength(4);
@@ -433,8 +433,8 @@ describe("local save envelope and profile storage", () => {
     const migrated = decodeSave(JSON.stringify(old));
     expect(migrated).toMatchObject({ ok: true, migrated: true });
     if (!migrated.ok) return;
-    expect(migrated.value.schemaVersion).toBe(9);
-    expect(migrated.value.gameState.stateVersion).toBe(9);
+    expect(migrated.value.schemaVersion).toBe(10);
+    expect(migrated.value.gameState.stateVersion).toBe(10);
     expect(migrated.value.gameState.clockMinute).toBe(
       source.gameState.clockMinute,
     );
@@ -447,6 +447,40 @@ describe("local save envelope and profile storage", () => {
         (task) => task.kind === "rival_decision",
       ),
     ).toHaveLength(1);
+  });
+
+  it("migrates an M11 schema 9 save and initializes manager automation state", () => {
+    const source = envelope("m11-profile", 1);
+    const legacyState = JSON.parse(JSON.stringify(source.gameState)) as Record<
+      string,
+      unknown
+    >;
+    legacyState.stateVersion = 9;
+    delete legacyState.managementState;
+    legacyState.scheduledTasks = (
+      legacyState.scheduledTasks as Array<{ kind: string }>
+    ).filter((task) => task.kind !== "management_review");
+    const legacy = {
+      ...source,
+      schemaVersion: 9,
+      contentVersion: "9",
+      gameState: legacyState,
+    };
+
+    const migrated = decodeSave(JSON.stringify(legacy));
+    expect(migrated).toMatchObject({ ok: true, migrated: true });
+    if (!migrated.ok) return;
+    expect(migrated.value.schemaVersion).toBe(10);
+    expect(migrated.value.gameState.stateVersion).toBe(10);
+    expect(migrated.value.gameState.managementState.policies).toEqual([]);
+    expect(
+      migrated.value.gameState.scheduledTasks.filter(
+        (task) => task.kind === "management_review",
+      ),
+    ).toHaveLength(1);
+    expect(
+      migrated.value.gameState.accounts["account.expense.business_maintenance"],
+    ).toMatchObject({ balanceCents: 0 });
   });
 
   it("commits new slots, verifies writes, checks revisions and retains backups", async () => {

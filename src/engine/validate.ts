@@ -18,10 +18,11 @@ import { ORGANIZATION_DEFINITIONS } from "../content/organizations";
 import { validateRivalEconomyState } from "./rivals";
 import { validateTerritoryState } from "./territory";
 import { isDevelopmentProperty } from "./territory";
+import { validateManagementState } from "./management";
 
 export function validateState(state: GameState): Result<true> {
   if (
-    state.stateVersion !== 9 ||
+    state.stateVersion !== 10 ||
     !Number.isSafeInteger(state.revision) ||
     state.revision < 0 ||
     !Number.isSafeInteger(state.clockMinute) ||
@@ -105,6 +106,11 @@ export function validateState(state: GameState): Result<true> {
     return invalid(
       "INVALID_OPERATION",
       "Territory, faction relationships, development or district influence is invalid.",
+    );
+  if (!validateManagementState(state))
+    return invalid(
+      "INVALID_OPERATION",
+      "Management policy, budget or exception state is invalid.",
     );
 
   const transactionIds = new Set<string>();
@@ -227,7 +233,9 @@ export function validateState(state: GameState): Result<true> {
             project.propertyId === task.propertyId &&
             project.status === "building" &&
             project.dueMinute === task.dueMinute,
-        ))
+        )) ||
+      (task.kind === "management_review" &&
+        task.dueMinute !== state.managementState.nextReviewMinute)
     )
       return invalid("INVALID_TASK", `Scheduled task ${task.id} is invalid.`);
     taskIds.add(task.id);

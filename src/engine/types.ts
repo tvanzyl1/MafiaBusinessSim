@@ -37,6 +37,7 @@ export type JournalTransaction = {
     | "business_funding"
     | "business_trade"
     | "business_operating_cost"
+    | "business_maintenance"
     | "business_arrears_payment"
     | "business_upgrade"
     | "business_closure"
@@ -169,6 +170,12 @@ export type DevelopmentCompletionTask = {
   phase: number;
   kind: "development_completion";
   propertyId: string;
+};
+export type ManagementReviewTask = {
+  id: string;
+  dueMinute: number;
+  phase: number;
+  kind: "management_review";
 };
 
 export type EventTargetType = "player" | "business" | "vehicle" | "district";
@@ -345,6 +352,7 @@ export type BusinessInstance = {
   stockCostCents: number;
   staffingUnits: 0 | 1;
   upgradeLevel: number;
+  equipmentCondition: number;
   arrearsCents: number;
   nextTradeMinute: number;
   customersServed: number;
@@ -365,7 +373,13 @@ export type BusinessState = {
 export type EmployeeInstance = {
   employeeId: string;
   definitionId: string;
-  role: "worker" | "driver" | "security";
+  role:
+    | "worker"
+    | "driver"
+    | "security"
+    | "supervisor"
+    | "business_manager"
+    | "division_manager";
   status: "active" | "dismissed";
   hiredMinute: number;
   assignedBusinessId: string | null;
@@ -401,6 +415,43 @@ export type WorkforceState = {
   supplierStock: Record<string, number>;
 };
 
+export type ManagementDivision = "retail" | "service";
+export type BusinessManagementPolicy = {
+  businessId: string;
+  managerEmployeeId: string;
+  division: ManagementDivision;
+  enabled: boolean;
+  autoReorder: boolean;
+  autoRepair: boolean;
+  autoReplaceWorker: boolean;
+  autoPrice: boolean;
+  reorderThresholdUnits: number;
+  reorderTargetUnits: number;
+  repairConditionThreshold: number;
+  minimumPriceCents: number;
+  maximumPriceCents: number;
+  dailyBudgetCents: number;
+};
+export type ManagementException = {
+  exceptionId: string;
+  businessId: string;
+  action: "manager_missing" | "reorder" | "repair" | "replacement";
+  reason: string;
+  createdMinute: number;
+  status: "open" | "resolved";
+};
+export type ManagementBudgetUsage = {
+  businessId: string;
+  dayStartMinute: number;
+  spentCents: number;
+};
+export type ManagementState = {
+  policies: BusinessManagementPolicy[];
+  exceptions: ManagementException[];
+  budgetUsage: ManagementBudgetUsage[];
+  nextReviewMinute: number;
+};
+
 export type ScheduledTask =
   | CreditTask
   | OperationCompletionTask
@@ -416,7 +467,8 @@ export type ScheduledTask =
   | PoliceClosureEndTask
   | RivalDecisionTask
   | TerritoryUpdateTask
-  | DevelopmentCompletionTask;
+  | DevelopmentCompletionTask
+  | ManagementReviewTask;
 
 export type ContactInstance = {
   id: string;
@@ -494,7 +546,7 @@ export type RealEstateState = {
 };
 
 export type GameState = {
-  stateVersion: 9;
+  stateVersion: 9 | 10;
   revision: number;
   clockMinute: number;
   playerId: string;
@@ -512,6 +564,7 @@ export type GameState = {
   organizationState: OrganizationState;
   rivalEconomyState: RivalEconomyState;
   territoryState: TerritoryState;
+  managementState: ManagementState;
 };
 
 export type DomainErrorCode =
@@ -823,6 +876,31 @@ export type DevelopPropertyCommand = {
   propertyId: string;
 };
 export type DevelopmentCommand = DevelopPropertyCommand;
+
+export type ConfigureBusinessManagementCommand = {
+  type: "configureBusinessManagement";
+  requestId: string;
+  businessId: string;
+  managerEmployeeId: string;
+  enabled: boolean;
+  autoReorder: boolean;
+  autoRepair: boolean;
+  autoReplaceWorker: boolean;
+  autoPrice: boolean;
+  reorderThresholdUnits: number;
+  reorderTargetUnits: number;
+  repairConditionThreshold: number;
+  minimumPriceCents: number;
+  maximumPriceCents: number;
+  dailyBudgetCents: number;
+};
+export type ResolveManagementExceptionCommand = {
+  type: "resolveManagementException";
+  requestId: string;
+  exceptionId: string;
+};
+export type ManagementCommand =
+  ConfigureBusinessManagementCommand | ResolveManagementExceptionCommand;
 
 export type PersonalCommand =
   | StartJobCommand

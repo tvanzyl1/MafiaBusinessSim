@@ -1,6 +1,6 @@
 # M12 — Earned delegation and management by exception
 
-Status: not started. Prerequisite: M11 accepted by owner.
+Status: implementation complete; awaiting owner acceptance. M11 accepted by owner on 2026-12-05.
 
 ## Read first
 

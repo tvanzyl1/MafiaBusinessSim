@@ -14,11 +14,13 @@ import type {
   EventCommand,
   OrganizationCommand,
   DevelopmentCommand,
+  ManagementCommand,
 } from "../engine";
 import { CityMap, Properties } from "./PropertyApps";
 import { Businesses } from "./BusinessApps";
 import { EventInbox, Intelligence, Legal } from "./EventApps";
 import { OrganizationApp } from "./OrganizationApp";
+import { ManagementApp, type ManagementAction } from "./ManagementApp";
 import { EMPLOYEE_DEFINITIONS } from "../content/workforce";
 import {
   EXPENSE_MULTIPLIER_BPS,
@@ -74,6 +76,12 @@ type DevelopmentAction = DevelopmentCommand extends infer Command
     : never
   : never;
 
+type ManagementViewAction = ManagementCommand extends infer Command
+  ? Command extends { requestId: string }
+    ? Omit<Command, "requestId">
+    : never
+  : never;
+
 const apps = [
   { id: "dashboard", label: "Dashboard", icon: "▦", available: true },
   { id: "classifieds", label: "Classifieds", icon: "▤", available: true },
@@ -86,6 +94,7 @@ const apps = [
   { id: "businesses", label: "Businesses", icon: "▥", available: true },
   { id: "operations", label: "Operations", icon: "◷" },
   { id: "personnel", label: "Personnel", icon: "♙", available: true },
+  { id: "management", label: "Management", icon: "▤", available: true },
   { id: "inventory", label: "Inventory", icon: "▣" },
   { id: "intelligence", label: "Intelligence", icon: "⌕", available: true },
   { id: "legal", label: "Legal", icon: "§", available: true },
@@ -264,6 +273,14 @@ export function App() {
   }
 
   function issueDevelopment(command: DevelopmentAction) {
+    if (!activeProfile) return;
+    void issueCommand({
+      ...command,
+      requestId: `ui:${activeProfile.profileId}:${command.type}:${activeProfile.revision}`,
+    } as Command);
+  }
+
+  function issueManagement(command: ManagementAction | ManagementViewAction) {
     if (!activeProfile) return;
     void issueCommand({
       ...command,
@@ -613,6 +630,12 @@ export function App() {
               envelope={activeProfile}
               loading={loading || readOnly}
               onCommand={issueWorkforce}
+            />
+          ) : route === "management" ? (
+            <ManagementApp
+              envelope={activeProfile}
+              onCommand={issueManagement}
+              disabled={loading || readOnly}
             />
           ) : route === "messages" ? (
             <EventInbox
@@ -1106,8 +1129,9 @@ function Personnel({
       <p className="eyebrow">VICE-NET / PERSONNEL</p>
       <h1 id="personnel-heading">Crew and payroll</h1>
       <p className="intro">
-        Hire named workers, drivers and security. Assign each person to one
-        active business; wages are due daily.
+        Hire staff, supervisors and managers. Assign each person to one active
+        business; wages are due daily. Managers can run bounded policies from
+        the Management app.
       </p>
       <div className="panel">
         <h2>Available candidates</h2>
