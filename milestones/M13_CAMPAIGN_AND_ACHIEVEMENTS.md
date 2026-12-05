@@ -1,6 +1,6 @@
 # M13 — Branching campaign and long-term goals
 
-Status: implementation complete; awaiting owner acceptance. Prerequisite: M12 accepted by owner on 2026-12-05.
+Status: accepted by owner on 2026-12-05. Prerequisite: M12 accepted by owner on 2026-12-05.
 
 ## Read first
 

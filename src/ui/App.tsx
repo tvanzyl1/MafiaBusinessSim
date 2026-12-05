@@ -6,6 +6,12 @@ import type { SaveEnvelope } from "../persistence/save";
 import { useAppStore } from "../store/appStore";
 import { FALLBACK_OFFER_ID } from "../engine/personal";
 import { getCampaignDashboardData } from "../engine";
+import {
+  LOAN_APR_BPS,
+  LOAN_INSTALLMENT_COUNT,
+  LOAN_MAX_PRINCIPAL_CENTS,
+  LOAN_MONTH_MINUTES,
+} from "../engine";
 import type {
   BusinessCommand,
   Command,
@@ -16,6 +22,7 @@ import type {
   OrganizationCommand,
   DevelopmentCommand,
   ManagementCommand,
+  LoanCommand,
 } from "../engine";
 import { CityMap, Properties } from "./PropertyApps";
 import { Businesses } from "./BusinessApps";
@@ -23,6 +30,7 @@ import { EventInbox, Intelligence, Legal } from "./EventApps";
 import { OrganizationApp } from "./OrganizationApp";
 import { ManagementApp, type ManagementAction } from "./ManagementApp";
 import { CampaignApp, RankingsApp } from "./CampaignApp";
+import { FinancialsApp } from "./FinancialsApp";
 import { EMPLOYEE_DEFINITIONS } from "../content/workforce";
 import {
   EXPENSE_MULTIPLIER_BPS,
@@ -83,6 +91,11 @@ type ManagementViewAction = ManagementCommand extends infer Command
     ? Omit<Command, "requestId">
     : never
   : never;
+type LoanAction = LoanCommand extends infer Command
+  ? Command extends { requestId: string }
+    ? Omit<Command, "requestId">
+    : never
+  : never;
 
 const apps = [
   { id: "dashboard", label: "Dashboard", icon: "▦", available: true },
@@ -103,7 +116,7 @@ const apps = [
   { id: "organization", label: "Organization", icon: "♜", available: true },
   { id: "campaign", label: "Campaign", icon: "✦", available: true },
   { id: "rankings", label: "Rankings", icon: "≡", available: true },
-  { id: "financials", label: "Financials", icon: "¢" },
+  { id: "financials", label: "Financials", icon: "¢", available: true },
   { id: "archives", label: "Archives", icon: "▧" },
   { id: "settings", label: "Settings", icon: "⚙", available: true },
 ];
@@ -284,6 +297,14 @@ export function App() {
   }
 
   function issueManagement(command: ManagementAction | ManagementViewAction) {
+    if (!activeProfile) return;
+    void issueCommand({
+      ...command,
+      requestId: `ui:${activeProfile.profileId}:${command.type}:${activeProfile.revision}`,
+    } as Command);
+  }
+
+  function issueLoan(command: LoanAction) {
     if (!activeProfile) return;
     void issueCommand({
       ...command,
@@ -672,7 +693,10 @@ export function App() {
               envelope={activeProfile}
               loading={loading || readOnly}
               onCommand={issuePersonal}
+              onLoanCommand={issueLoan}
             />
+          ) : route === "financials" ? (
+            <FinancialsApp envelope={activeProfile} />
           ) : route === "settings" ? (
             <section
               className="page-content"
@@ -1309,8 +1333,12 @@ function Garage({
           return (
             <article className="panel job-card" key={vehicle.id}>
               <p className="eyebrow">
-                {vehicle.cargoCapacityUnits} CARGO UNIT
-                {vehicle.cargoCapacityUnits === 1 ? "" : "S"}
+                {instance?.cargoCapacityUnits ?? vehicle.cargoCapacityUnits}{" "}
+                CARGO UNIT
+                {(instance?.cargoCapacityUnits ??
+                  vehicle.cargoCapacityUnits) === 1
+                  ? ""
+                  : "S"}
               </p>
               <h2>{vehicle.name}</h2>
               <p>{vehicle.description}</p>
@@ -1354,6 +1382,27 @@ function Garage({
                   Maintain · {formatMoney((100 - instance.condition) * 100)}
                 </button>
               )}
+              {instance && vehicle.upgrade && instance.upgradeLevel === 0 && (
+                <button
+                  type="button"
+                  disabled={
+                    loading ||
+                    instance.assignedOperationId !== null ||
+                    cash < vehicle.upgrade.costCents
+                  }
+                  onClick={() =>
+                    onCommand({
+                      type: "upgradeVehicle",
+                      vehicleId: instance.vehicleId,
+                    })
+                  }
+                >
+                  Upgrade cargo · {formatMoney(vehicle.upgrade.costCents)}
+                </button>
+              )}
+              {instance?.upgradeLevel === 1 && (
+                <p>Maximum cargo upgrade installed.</p>
+              )}
             </article>
           );
         })}
@@ -1366,11 +1415,14 @@ function Banking({
   envelope,
   loading,
   onCommand,
+  onLoanCommand,
 }: {
   envelope: SaveEnvelope;
   loading: boolean;
   onCommand: (command: PersonalAction) => void;
+  onLoanCommand: (command: LoanAction) => void;
 }) {
+  const [loanAmount, setLoanAmount] = useState("25000");
   const state = envelope.gameState;
   const personal = state.personal;
   const cash = state.accounts["account.player.cash"]?.balanceCents ?? 0;
@@ -1383,6 +1435,15 @@ function Banking({
     (baseHousing.dailyLivingCents * multiplier) / 10_000,
   );
   const payAmount = Math.min(cash, personal.arrearsCents);
+  const activeLoan = state.loanState.loans.find(
+    (loan) => loan.status === "active",
+  );
+  const requestedLoanCents = Number(loanAmount) * 100;
+  const canRequestLoan =
+    Number.isSafeInteger(requestedLoanCents) &&
+    requestedLoanCents > 0 &&
+    requestedLoanCents <= LOAN_MAX_PRINCIPAL_CENTS;
+  const loanArrearsPayment = Math.min(cash, activeLoan?.arrearsCents ?? 0);
   return (
     <section className="page-content" aria-labelledby="banking-heading">
       <p className="eyebrow">VICE-NET / BANKING</p>
@@ -1391,8 +1452,94 @@ function Banking({
         <h2>Available cash</h2>
         <p className="money-value">{formatMoney(cash)} USD</p>
         <p className="muted">
-          Bank accounts and transfers are not available yet; this view tracks
-          personal cash and recurring costs.
+          This view tracks personal cash, housing costs, and loan obligations.
+        </p>
+      </div>
+      <div className="panel settings-panel loan-panel">
+        <h2>Business loan</h2>
+        <p>
+          One active loan at a time · maximum{" "}
+          {formatMoney(LOAN_MAX_PRINCIPAL_CENTS)}· {LOAN_APR_BPS / 100}% APR ·{" "}
+          {LOAN_INSTALLMENT_COUNT} monthly game-time installments over{" "}
+          {LOAN_MONTH_MINUTES / 1_440}-day game months.
+        </p>
+        {!activeLoan ? (
+          <div className="loan-request">
+            <label htmlFor="loan-amount">Borrow amount (USD)</label>
+            <input
+              id="loan-amount"
+              type="number"
+              min="0.01"
+              max={LOAN_MAX_PRINCIPAL_CENTS / 100}
+              step="0.01"
+              value={loanAmount}
+              onChange={(event) => setLoanAmount(event.target.value)}
+            />
+            <button
+              type="button"
+              disabled={loading || !canRequestLoan}
+              onClick={() =>
+                onLoanCommand({
+                  type: "takeLoan",
+                  amountCents: Math.round(requestedLoanCents),
+                })
+              }
+            >
+              Borrow {canRequestLoan ? formatMoney(requestedLoanCents) : ""}
+            </button>
+          </div>
+        ) : (
+          <div className="loan-details">
+            <dl>
+              <div>
+                <dt>Original principal</dt>
+                <dd>{formatMoney(activeLoan.principalCents)}</dd>
+              </div>
+              <div>
+                <dt>Outstanding principal</dt>
+                <dd>{formatMoney(activeLoan.outstandingPrincipalCents)}</dd>
+              </div>
+              <div>
+                <dt>Overdue installments</dt>
+                <dd>{formatMoney(activeLoan.arrearsCents)}</dd>
+              </div>
+              <div>
+                <dt>Installments processed</dt>
+                <dd>
+                  {activeLoan.installmentsProcessed} of {LOAN_INSTALLMENT_COUNT}
+                </dd>
+              </div>
+            </dl>
+            {activeLoan.nextPaymentMinute !== null ? (
+              <p>
+                Next payment: game Day {dayNumber(activeLoan.nextPaymentMinute)}
+                . Interest is calculated monthly on remaining principal.
+              </p>
+            ) : (
+              <p>
+                The scheduled term is complete; overdue amounts remain payable.
+              </p>
+            )}
+            {loanArrearsPayment > 0 && (
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() =>
+                  onLoanCommand({
+                    type: "payLoanArrears",
+                    loanId: activeLoan.loanId,
+                    amountCents: loanArrearsPayment,
+                  })
+                }
+              >
+                Pay loan arrears · {formatMoney(loanArrearsPayment)}
+              </button>
+            )}
+          </div>
+        )}
+        <p className="muted">
+          Installments debit cash only when the full amount is available. Missed
+          amounts become non-compounding arrears; cash never becomes negative.
         </p>
       </div>
       <div className="panel settings-panel">

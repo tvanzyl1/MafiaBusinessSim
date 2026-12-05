@@ -288,7 +288,7 @@ test("shows same-origin updates and saves before the reload", async ({
       body: JSON.stringify({
         appVersion: "0.2.0",
         buildId: "next-build",
-        schemaVersion: 11,
+        schemaVersion: 12,
       }),
     }),
   );
@@ -391,6 +391,28 @@ test("opens the active Personnel app at desktop and phone widths", async ({
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Hire" }).first(),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 760 });
+  const dimensions = await page.evaluate(() => ({
+    pageWidth: document.documentElement.scrollWidth,
+    viewportWidth: innerWidth,
+  }));
+  expect(dimensions.pageWidth).toBeLessThanOrEqual(dimensions.viewportWidth);
+});
+
+test("borrows within the approved limit and opens financial reporting on mobile", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Profile name").fill("Finance Check");
+  await page.getByRole("button", { name: "Create local profile" }).click();
+  await page.getByRole("button", { name: "Banking" }).click();
+  await page.getByLabel("Borrow amount (USD)").fill("1000");
+  await page.getByRole("button", { name: "Borrow $1,000.00" }).click();
+  await expect(page.getByText("Original principal")).toBeVisible();
+  await page.getByRole("button", { name: "Financials" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Financial reports" }),
   ).toBeVisible();
   await page.setViewportSize({ width: 320, height: 760 });
   const dimensions = await page.evaluate(() => ({

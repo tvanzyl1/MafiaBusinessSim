@@ -22,6 +22,7 @@ export type VehicleDefinition = {
   description: string;
   purchasePriceCents: number;
   cargoCapacityUnits: number;
+  upgrade?: { costCents: number; additionalCargoUnits: number };
 };
 
 export const CONTACT_DEFINITIONS: readonly ContactDefinition[] = [
@@ -40,6 +41,16 @@ export const CONTACT_DEFINITIONS: readonly ContactDefinition[] = [
     id: "contact.caleb-vendor",
     namePool: ["Caleb Brooks", "Darnell Price", "Victor Lane"],
     role: "Market vendor",
+  },
+  {
+    id: "contact.june-loan-officer",
+    namePool: ["June Park"],
+    role: "Community bank loan officer",
+  },
+  {
+    id: "contact.frankie-parts-supplier",
+    namePool: ["Frankie Bell"],
+    role: "Garage parts supplier",
   },
 ];
 
@@ -112,6 +123,26 @@ export const JOB_DEFINITIONS: readonly JobDefinition[] = [
     requirementContactIds: ["contact.marta-dispatcher"],
     minimumCargoCapacityUnits: 1,
   },
+  {
+    id: "job.bank-records-clerk",
+    name: "Bank records clerk",
+    description: "Sort a routine stack of local branch paperwork.",
+    durationMinutes: 90,
+    rewardCents: 14_000,
+    requirementContactIds: [],
+    minimumCargoCapacityUnits: 0,
+    unlockContactId: "contact.june-loan-officer",
+  },
+  {
+    id: "job.parts-counter-shift",
+    name: "Parts counter shift",
+    description: "Help a neighborhood supplier prepare a shop order.",
+    durationMinutes: 75,
+    rewardCents: 12_000,
+    requirementContactIds: [],
+    minimumCargoCapacityUnits: 0,
+    unlockContactId: "contact.frankie-parts-supplier",
+  },
 ];
 
 export const VEHICLE_DEFINITIONS: readonly VehicleDefinition[] = [
@@ -135,6 +166,14 @@ export const VEHICLE_DEFINITIONS: readonly VehicleDefinition[] = [
     description: "More cargo room at a much higher price.",
     purchasePriceCents: 450_000,
     cargoCapacityUnits: 8,
+  },
+  {
+    id: "vehicle.box-truck",
+    name: "Box truck",
+    description: "A larger commercial vehicle for substantial freight loads.",
+    purchasePriceCents: 1_500_000,
+    cargoCapacityUnits: 16,
+    upgrade: { costCents: 300_000, additionalCargoUnits: 4 },
   },
 ];
 
@@ -213,7 +252,12 @@ export function validatePersonalContent(): string[] {
       errors.push(`Vehicle ${definition.id} has an invalid price.`);
     if (
       !Number.isSafeInteger(definition.cargoCapacityUnits) ||
-      definition.cargoCapacityUnits < 1
+      definition.cargoCapacityUnits < 1 ||
+      (definition.upgrade !== undefined &&
+        (!Number.isSafeInteger(definition.upgrade.costCents) ||
+          definition.upgrade.costCents <= 0 ||
+          !Number.isSafeInteger(definition.upgrade.additionalCargoUnits) ||
+          definition.upgrade.additionalCargoUnits <= 0))
     )
       errors.push(`Vehicle ${definition.id} has an invalid cargo capacity.`);
   }

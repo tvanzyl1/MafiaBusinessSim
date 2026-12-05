@@ -112,6 +112,7 @@ export function executePersonalCommand(
   if (command.type === "startJob") return startJob(state, command);
   if (command.type === "purchaseVehicle")
     return purchaseVehicle(state, command);
+  if (command.type === "upgradeVehicle") return upgradeVehicle(state, command);
   if (command.type === "changeHousing") return changeHousing(state, command);
   return payArrears(state, command);
 }
@@ -420,10 +421,78 @@ function purchaseVehicle(
             definitionId: definition.id,
             purchasedMinute: state.clockMinute,
             cargoCapacityUnits: definition.cargoCapacityUnits,
+            upgradeLevel: 0,
             condition: 100,
             assignedOperationId: null,
           },
         ],
+      },
+    },
+  };
+}
+
+function upgradeVehicle(
+  state: GameState,
+  command: Extract<PersonalCommand, { type: "upgradeVehicle" }>,
+): Result<GameState> {
+  const vehicle = state.personal.vehicles.find(
+    (entry) => entry.vehicleId === command.vehicleId,
+  );
+  const definition = VEHICLE_DEFINITIONS.find(
+    (entry) => entry.id === vehicle?.definitionId,
+  );
+  if (!vehicle || !definition?.upgrade || vehicle.upgradeLevel !== 0)
+    return failure(
+      "INVALID_VEHICLE",
+      "This vehicle has no available cargo upgrade.",
+    );
+  if (vehicle.assignedOperationId !== null)
+    return failure(
+      "ACTIVE_OPERATION",
+      "A vehicle assigned to an operation cannot be upgraded.",
+    );
+  const cash = state.accounts["account.player.cash"];
+  if (!cash)
+    return failure("INVALID_ACCOUNT", "Player cash account is missing.");
+  if (cash.balanceCents < definition.upgrade.costCents)
+    return failure(
+      "INSUFFICIENT_FUNDS",
+      "There is not enough available cash for this vehicle upgrade.",
+    );
+  const transaction = recordLedgerTransaction(state, {
+    requestId: command.requestId,
+    minute: state.clockMinute,
+    cause: "vehicle_upgrade",
+    postings: [
+      {
+        accountId: "account.player.cash",
+        deltaCents: -definition.upgrade.costCents,
+      },
+      {
+        accountId: "account.asset.vehicles",
+        deltaCents: definition.upgrade.costCents,
+      },
+    ],
+  });
+  if (!transaction.ok) return transaction;
+  return {
+    ok: true,
+    value: {
+      ...transaction.value,
+      revision: state.revision + 1,
+      personal: {
+        ...transaction.value.personal,
+        vehicles: transaction.value.personal.vehicles.map((entry) =>
+          entry.vehicleId === vehicle.vehicleId
+            ? {
+                ...entry,
+                cargoCapacityUnits:
+                  entry.cargoCapacityUnits +
+                  definition.upgrade!.additionalCargoUnits,
+                upgradeLevel: 1,
+              }
+            : entry,
+        ),
       },
     },
   };

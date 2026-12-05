@@ -84,6 +84,8 @@ export const BUSINESS_STORAGE_CAPACITY_UNITS: Readonly<Record<string, number>> =
     "business.trading-stall": 100,
     "business.laundromat": 120,
     "business.pawn-shop": 80,
+    "business.garage": 100,
+    "business.bar": 150,
   };
 export const SUPPLIER_STOCK_UNITS = 240;
 export const OWN_DELIVERY_MINUTES = 240;

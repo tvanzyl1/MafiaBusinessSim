@@ -349,6 +349,33 @@ export const EVENT_DEFINITIONS: readonly EventDefinition[] = [
     8,
     [{ kind: "investigation", severity: 2 }],
   ),
+  incident(
+    "event.garage.supplier-showcase",
+    "Parts supplier showcase",
+    "A local parts wholesaler is holding a small trade showcase for independent garages.",
+    "business",
+    false,
+    1_200,
+    1,
+  ),
+  incident(
+    "event.bar.neighborhood-music",
+    "Neighborhood music night",
+    "A community group offers to coordinate a low-key music night with local businesses.",
+    "business",
+    false,
+    2_500,
+    2,
+  ),
+  incident(
+    "event.business-records-review",
+    "Small-business records clinic",
+    "A local accountant is offering a practical records review for independent operators.",
+    "player",
+    false,
+    1_800,
+    1,
+  ),
 ];
 
 export const EVENT_CHECK_INTERVAL_MINUTES = DAY;

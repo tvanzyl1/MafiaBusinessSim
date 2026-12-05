@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — M14 advanced content and finance
+
+- Added the approved garage and bar businesses, box truck upgrade, expanded financial reporting, loan contacts, and three new events.
+- Added bounded player loans with scheduled monthly interest and principal, non-compounding arrears, and save schema 11→12 migration.
+
 ## Unreleased — M13 campaign and long-term goals
 
 - Added nine sequential campaign chapters with independent, business and faction alternatives, daily virtual-time reviews, durable achievements, contact arcs and one-time ledgered chapter rewards. Campaign completion leaves the sandbox open.
@@ -86,3 +91,4 @@
 ## Documentation baseline
 
 - Initial project starter covering the agreed vision, technical design, provisional balancing and M00–M16 work briefs.
+

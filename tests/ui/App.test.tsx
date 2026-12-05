@@ -144,6 +144,30 @@ describe("VICE-NET profiles and shell", () => {
     expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument();
   });
 
+  it("takes a bounded bank loan and opens the financial report", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText("Profile name"), "Finance Reader");
+    await user.click(
+      screen.getByRole("button", { name: "Create local profile" }),
+    );
+    await screen.findByRole("heading", {
+      name: "Welcome back, Finance Reader",
+    });
+    await user.click(screen.getByRole("button", { name: "Banking" }));
+    await user.clear(screen.getByLabelText("Borrow amount (USD)"));
+    await user.type(screen.getByLabelText("Borrow amount (USD)"), "1000");
+    await user.click(screen.getByRole("button", { name: "Borrow $1,000.00" }));
+    expect(
+      await screen.findAllByText("$1,000.00", { exact: true }),
+    ).toHaveLength(2);
+    await user.click(screen.getByRole("button", { name: "Financials" }));
+    expect(
+      screen.getByRole("heading", { name: "Financial reports" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Debt and net worth")).toBeInTheDocument();
+  });
+
   it("previews a save before importing it into a fresh profile", async () => {
     const user = userEvent.setup();
     render(<App />);

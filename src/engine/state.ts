@@ -68,6 +68,21 @@ export function createInitialState(options: {
       currency: "USD" as const,
       balanceCents: 0,
     },
+    "account.player.loan_liability": {
+      id: "account.player.loan_liability",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
+    "account.player.loan_arrears": {
+      id: "account.player.loan_arrears",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
+    "account.expense.loan_interest": {
+      id: "account.expense.loan_interest",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
     "account.asset.properties": {
       id: "account.asset.properties",
       currency: "USD" as const,
@@ -195,7 +210,7 @@ export function createInitialState(options: {
   const organizationRuntime = initializeOrganizationState();
 
   const initial: GameState = {
-    stateVersion: 9,
+    stateVersion: 12,
     revision: 0,
     clockMinute: 0,
     playerId,
@@ -258,6 +273,7 @@ export function createInitialState(options: {
       influenceSinceMinute: {},
       nextReviewMinute: 1_440,
     },
+    loanState: { loans: [], nextLoanNumber: 1 },
   };
   const withFactionProperties = initializeFactionProperties(initial);
   if (!withFactionProperties.ok) return withFactionProperties;
@@ -266,5 +282,9 @@ export function createInitialState(options: {
   const territory = initializeTerritory(withRivals.value);
   if (!territory.ok) return territory;
   const management = initializeManagement(territory.value);
-  return management.ok ? initializeCampaign(management.value) : management;
+  if (!management.ok) return management;
+  const campaign = initializeCampaign(management.value);
+  return campaign.ok
+    ? { ok: true, value: { ...campaign.value, stateVersion: 12 } }
+    : campaign;
 }

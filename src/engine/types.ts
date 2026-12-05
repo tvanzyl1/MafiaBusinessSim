@@ -20,6 +20,11 @@ export type JournalTransaction = {
     | "scheduled_credit"
     | "job_payment"
     | "vehicle_purchase"
+    | "vehicle_upgrade"
+    | "loan_disbursement"
+    | "loan_installment"
+    | "loan_installment_missed"
+    | "loan_arrears_payment"
     | "daily_expense"
     | "expense_arrear"
     | "arrears_payment"
@@ -183,6 +188,14 @@ export type CampaignReviewTask = {
   dueMinute: number;
   phase: number;
   kind: "campaign_review";
+};
+export type LoanInstallmentTask = {
+  id: string;
+  dueMinute: number;
+  phase: number;
+  kind: "loan_installment";
+  loanId: string;
+  installmentNumber: number;
 };
 
 export type EventTargetType = "player" | "business" | "vehicle" | "district";
@@ -484,6 +497,18 @@ export type CampaignState = {
   influenceSinceMinute: Record<string, number>;
   nextReviewMinute: number;
 };
+export type LoanInstance = {
+  loanId: string;
+  principalCents: number;
+  outstandingPrincipalCents: number;
+  arrearsCents: number;
+  installmentsProcessed: number;
+  startedMinute: number;
+  nextPaymentMinute: number | null;
+  disbursementTransactionId: string;
+  status: "active" | "paid";
+};
+export type LoanState = { loans: LoanInstance[]; nextLoanNumber: number };
 
 export type ScheduledTask =
   | CreditTask
@@ -502,7 +527,8 @@ export type ScheduledTask =
   | TerritoryUpdateTask
   | DevelopmentCompletionTask
   | ManagementReviewTask
-  | CampaignReviewTask;
+  | CampaignReviewTask
+  | LoanInstallmentTask;
 
 export type ContactInstance = {
   id: string;
@@ -532,6 +558,7 @@ export type VehicleInstance = {
   definitionId: string;
   purchasedMinute: number;
   cargoCapacityUnits: number;
+  upgradeLevel: 0 | 1;
   condition: number;
   assignedOperationId: string | null;
 };
@@ -580,7 +607,7 @@ export type RealEstateState = {
 };
 
 export type GameState = {
-  stateVersion: 9 | 10 | 11;
+  stateVersion: 9 | 10 | 11 | 12;
   revision: number;
   clockMinute: number;
   playerId: string;
@@ -600,6 +627,7 @@ export type GameState = {
   territoryState: TerritoryState;
   managementState: ManagementState;
   campaignState: CampaignState;
+  loanState: LoanState;
 };
 
 export type DomainErrorCode =
@@ -654,6 +682,11 @@ export type PurchaseVehicleCommand = {
   type: "purchaseVehicle";
   requestId: string;
   vehicleDefinitionId: string;
+};
+export type UpgradeVehicleCommand = {
+  type: "upgradeVehicle";
+  requestId: string;
+  vehicleId: string;
 };
 
 export type ChangeHousingCommand = {
@@ -937,8 +970,22 @@ export type ResolveManagementExceptionCommand = {
 export type ManagementCommand =
   ConfigureBusinessManagementCommand | ResolveManagementExceptionCommand;
 
+export type TakeLoanCommand = {
+  type: "takeLoan";
+  requestId: string;
+  amountCents: number;
+};
+export type PayLoanArrearsCommand = {
+  type: "payLoanArrears";
+  requestId: string;
+  loanId: string;
+  amountCents: number;
+};
+export type LoanCommand = TakeLoanCommand | PayLoanArrearsCommand;
+
 export type PersonalCommand =
   | StartJobCommand
   | PurchaseVehicleCommand
+  | UpgradeVehicleCommand
   | ChangeHousingCommand
   | PayArrearsCommand;

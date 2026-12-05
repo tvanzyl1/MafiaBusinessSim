@@ -5,6 +5,7 @@ import { initializePersonalState } from "../engine/personal";
 import { initializeRealEstateState } from "../engine/realEstate";
 import { initializeBusinessState } from "../engine/businesses";
 import { initializeWorkforceState } from "../engine/workforce";
+import { initialSupplierStock } from "../content/workforce";
 import { initializeEventSystem } from "../engine/events";
 import {
   initializeFactionProperties,
@@ -19,12 +20,12 @@ import { initializeManagement } from "../engine/management";
 import { initializeCampaign } from "../engine/campaign";
 
 export const SAVE_FORMAT = "neon-syndicate-save";
-export const CURRENT_SCHEMA_VERSION = 11;
+export const CURRENT_SCHEMA_VERSION = 12;
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 
 export type SaveEnvelope = {
   format: typeof SAVE_FORMAT;
-  schemaVersion: 11;
+  schemaVersion: 12;
   contentVersion: string;
   gameVersion: string;
   buildId: string;
@@ -54,7 +55,7 @@ export function createEnvelope(input: {
   const envelope: SaveEnvelope = {
     format: SAVE_FORMAT,
     schemaVersion: CURRENT_SCHEMA_VERSION,
-    contentVersion: input.contentVersion ?? "11",
+    contentVersion: input.contentVersion ?? "12",
     gameVersion: __APP_VERSION__,
     buildId: __BUILD_ID__,
     profileId: input.profileId,
@@ -182,7 +183,7 @@ function migrateEnvelope(record: Record<string, unknown>): DecodeResult {
     };
     const toV3 = migrateLegacyToV3(migrated);
     return toV3.ok
-      ? migrateToV11(
+      ? migrateToV12(
           migrateV6ToV7(
             migrateV5ToV6(
               migrateV4ToV5(
@@ -196,7 +197,7 @@ function migrateEnvelope(record: Record<string, unknown>): DecodeResult {
   if (record.schemaVersion === 1 && record.format === SAVE_FORMAT) {
     const toV3 = migrateLegacyToV3(record);
     return toV3.ok
-      ? migrateToV11(
+      ? migrateToV12(
           migrateV6ToV7(
             migrateV5ToV6(
               migrateV4ToV5(
@@ -210,7 +211,7 @@ function migrateEnvelope(record: Record<string, unknown>): DecodeResult {
   if (record.schemaVersion === 2 && record.format === SAVE_FORMAT) {
     const toV3 = migrateV2ToV3(record);
     return toV3.ok
-      ? migrateToV11(
+      ? migrateToV12(
           migrateV6ToV7(
             migrateV5ToV6(
               migrateV4ToV5(
@@ -222,11 +223,11 @@ function migrateEnvelope(record: Record<string, unknown>): DecodeResult {
       : toV3;
   }
   if (record.schemaVersion === 3 && record.format === SAVE_FORMAT)
-    return migrateToV11(
+    return migrateToV12(
       migrateV6ToV7(migrateV5ToV6(migrateV4ToV5(migrateV3ToV4(record)))),
     );
   if (record.schemaVersion === 4 && record.format === SAVE_FORMAT)
-    return migrateToV11(
+    return migrateToV12(
       migrateV6ToV7(
         migrateV5ToV6(
           migrateV4ToV5({
@@ -238,7 +239,7 @@ function migrateEnvelope(record: Record<string, unknown>): DecodeResult {
       ),
     );
   if (record.schemaVersion === 5 && record.format === SAVE_FORMAT)
-    return migrateToV11(
+    return migrateToV12(
       migrateV6ToV7(
         migrateV5ToV6({
           ok: true,
@@ -248,7 +249,7 @@ function migrateEnvelope(record: Record<string, unknown>): DecodeResult {
       ),
     );
   if (record.schemaVersion === 6 && record.format === SAVE_FORMAT)
-    return migrateToV11(
+    return migrateToV12(
       migrateV6ToV7({
         ok: true,
         value: record as unknown as SaveEnvelope,
@@ -256,31 +257,43 @@ function migrateEnvelope(record: Record<string, unknown>): DecodeResult {
       }),
     );
   if (record.schemaVersion === 7 && record.format === SAVE_FORMAT)
-    return migrateToV11({
+    return migrateToV12({
       ok: true,
       value: record as unknown as SaveEnvelope,
       migrated: false,
     });
   if (record.schemaVersion === 8 && record.format === SAVE_FORMAT)
-    return migrateV10ToV11(
-      migrateV9ToV10(
-        migrateV8ToV9({
+    return migrateV11ToV12(
+      migrateV10ToV11(
+        migrateV9ToV10(
+          migrateV8ToV9({
+            ok: true,
+            value: record as unknown as SaveEnvelope,
+            migrated: false,
+          }),
+        ),
+      ),
+    );
+  if (record.schemaVersion === 9 && record.format === SAVE_FORMAT)
+    return migrateV11ToV12(
+      migrateV10ToV11(
+        migrateV9ToV10({
           ok: true,
           value: record as unknown as SaveEnvelope,
           migrated: false,
         }),
       ),
     );
-  if (record.schemaVersion === 9 && record.format === SAVE_FORMAT)
-    return migrateV10ToV11(
-      migrateV9ToV10({
+  if (record.schemaVersion === 10 && record.format === SAVE_FORMAT)
+    return migrateV11ToV12(
+      migrateV10ToV11({
         ok: true,
         value: record as unknown as SaveEnvelope,
         migrated: false,
       }),
     );
-  if (record.schemaVersion === 10 && record.format === SAVE_FORMAT)
-    return migrateV10ToV11({
+  if (record.schemaVersion === 11 && record.format === SAVE_FORMAT)
+    return migrateV11ToV12({
       ok: true,
       value: record as unknown as SaveEnvelope,
       migrated: false,
@@ -500,8 +513,8 @@ function migrateV7ToV8(previous: DecodeResult): DecodeResult {
   };
 }
 
-function migrateToV11(previous: DecodeResult): DecodeResult {
-  return migrateV10ToV11(migrateToV10(previous));
+function migrateToV12(previous: DecodeResult): DecodeResult {
+  return migrateV11ToV12(migrateV10ToV11(migrateToV10(previous)));
 }
 
 function migrateToV10(previous: DecodeResult): DecodeResult {
@@ -639,6 +652,73 @@ function migrateV10ToV11(previous: DecodeResult): DecodeResult {
       schemaVersion: 11,
       contentVersion: "11",
       gameState: initialized.value,
+    } as unknown as SaveEnvelope,
+    migrated: true,
+  };
+}
+
+function migrateV11ToV12(previous: DecodeResult): DecodeResult {
+  if (!previous.ok) return previous;
+  const record = previous.value as unknown as Record<string, unknown>;
+  if (!isRecord(record.gameState))
+    return { ok: false, error: "Save game state is missing." };
+  const legacy = record.gameState;
+  if (
+    legacy.stateVersion !== 11 ||
+    !isRecord(legacy.accounts) ||
+    !isRecord(legacy.personal) ||
+    !Array.isArray(legacy.personal.vehicles) ||
+    !isRecord(legacy.workforceState) ||
+    !isRecord(legacy.workforceState.supplierStock) ||
+    !isRecord(legacy.rivalEconomyState) ||
+    !isRecord(legacy.rivalEconomyState.supplierPriceBps)
+  )
+    return { ok: false, error: "M13 game state cannot migrate to M14." };
+  const accounts = { ...legacy.accounts };
+  for (const id of [
+    "account.player.loan_liability",
+    "account.player.loan_arrears",
+    "account.expense.loan_interest",
+  ])
+    accounts[id] ??= { id, currency: "USD", balanceCents: 0 };
+  const supplierStock = {
+    ...initialSupplierStock(),
+    ...legacy.workforceState.supplierStock,
+  };
+  const supplierPriceBps = {
+    ...Object.fromEntries(
+      Object.keys(initialSupplierStock()).map((resourceId) => [
+        resourceId,
+        10_000,
+      ]),
+    ),
+    ...legacy.rivalEconomyState.supplierPriceBps,
+  };
+  const vehicles = legacy.personal.vehicles.map((vehicle) =>
+    isRecord(vehicle) ? { ...vehicle, upgradeLevel: 0 } : vehicle,
+  );
+  const gameState = {
+    ...legacy,
+    stateVersion: 12,
+    accounts,
+    personal: { ...legacy.personal, vehicles },
+    workforceState: { ...legacy.workforceState, supplierStock },
+    rivalEconomyState: {
+      ...legacy.rivalEconomyState,
+      supplierPriceBps,
+    },
+    loanState: { loans: [], nextLoanNumber: 1 },
+  } as unknown as GameState;
+  const validation = validateState(gameState);
+  if (!validation.ok)
+    return { ok: false, error: "M13 save cannot safely initialize M14 state." };
+  return {
+    ok: true,
+    value: {
+      ...record,
+      schemaVersion: 12,
+      contentVersion: "12",
+      gameState,
     } as unknown as SaveEnvelope,
     migrated: true,
   };

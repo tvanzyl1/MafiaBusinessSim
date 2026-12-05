@@ -1,17 +1,17 @@
 # Development status
 
-Status: M13 implementation in progress.
-Active milestone: M13. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12.
+Status: M14 implementation in progress.
+Active milestone: M14. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13.
 
 | Item                                   | Status                                                                                                                                                                                                       |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Game concept and confirmed decisions   | Documented                                                                                                                                                                                                   |
 | Provisional tuning and design defaults | Documented; not playtested                                                                                                                                                                                   |
 | Repository/tooling                     | Implemented: Node 24 pin, npm lockfile, strict TypeScript, React/Vite/Zustand, lint/format and test scripts                                                                                                  |
-| Simulation and UI                      | M01 deterministic engine; M04 personal economy; M05 city/property market; M06 businesses; M07 crew/logistics; M08 events and police pressure; M09 organizations; M10 rival economies and competitive markets; M11 territory and development; M12 managers and automation |
-| Saves/migrations                       | M02 local versioned slots; schema 1→2 through M08 schema 5→6, M09 schema 6→7, M10 schema 7→8, M11 schema 8→9; M12 migration in progress                                                                         |
+| Simulation and UI                      | M01 deterministic engine; M04 personal economy; M05 city/property market; M06 businesses; M07 crew/logistics; M08 events and police pressure; M09 organizations; M10 rival economies and competitive markets; M11 territory and development; M12 managers and automation; M13 campaign and achievements; M14 catalogue, loans and financial reporting |
+| Saves/migrations                       | M02 local versioned slots; schema 1→2 through M08 schema 5→6, M09 schema 6→7, M10 schema 7→8, M11 schema 8→9, M12 schema 9→10, M13 schema 10→11 and M14 schema 11→12                                                                     |
 | CI and deployment                      | CI validation; manual Pages workflow deploys validated `dist` through the `github-pages` environment                                                                                                           |
-| Automated tests                        | M13 `npm run validate` passed: 91 unit/UI, 23 integration/persistence, 1 simulation and 12 E2E tests, plus lint, format, typecheck, production build and deployment artifact check                              |
+| Automated tests                        | M14 `npm run validate` passed: 98 unit/UI, 24 integration/persistence, 1 simulation and 13 E2E tests, plus lint, format, typecheck, production build and deployment artifact check                              |
 
 ## M12 acceptance — 2026-12-05
 
@@ -36,6 +36,33 @@ Limitations and open items: P31 chapter thresholds, $100 rewards, 40%/30-day inf
 Acceptance checklist: multiple independent, business and faction paths are viable; chapter completion and rewards persist exactly once; chapters resolve in order and completed goals remain historical; influence requires 30 uninterrupted game days at 40%; no disaster or criminal action is mandatory; Chapter IX keeps the sandbox open; rankings show estimated rival wealth. Automated criteria passed. Manual desktop/mobile checks remain unverified.
 
 Handoff: M13 implementation and automated validation are complete. Await owner acceptance before starting M14.
+
+## M13 acceptance — 2026-12-05
+
+Owner accepted M13 and authorized progression to M14.
+
+## M14 scope approval — 2026-12-05
+
+Owner approved the recommended tranche: garage and bar businesses; box truck and one upgrade path; expanded financial reporting; three additional events and two additional contacts. Owner approved one active player loan up to $25,000 at 12% APR, repaid over twelve monthly game-time installments, with monthly interest on outstanding principal. Missed installments become arrears without late fees or compounding. Existing catalogues had three business types and three vehicles; no loan engine existed. Implementation is in progress; new business and vehicle tuning values remain provisional where not covered by the approved financing terms.
+
+## M14 implementation handoff — 2026-12-05
+
+Implemented the garage and neighborhood bar, including cross-midnight bar hours; added a box truck with one ledgered cargo upgrade, two contact/job unlock paths, and three events. Added a bounded loan engine with a single active loan up to $25,000, 12% APR, twelve installments every 30 game days, interest on outstanding principal, and missed payments recorded as non-compounding arrears. Cash remains nonnegative. Banking exposes the loan and arrears recovery; Financials reports monthly operating results, cash flow, assets, debt and net worth. Save schema 11 migrates to 12 with new accounts/content defaults and vehicle upgrade levels. C21 records the approved terms; P32 records provisional catalogue tuning.
+
+Files added: `src/engine/loans.ts`, `src/ui/FinancialsApp.tsx`, `src/ui/format.ts`, `tests/unit/loans.test.ts`, `tests/unit/vehicles.test.ts`, and `tests/unit/advanced-content.test.ts`. Updated engine commands, state validation, vehicle/business/content catalogues, Banking/navigation/UI/styles, save migration and build metadata, unit/UI/integration/persistence/E2E coverage, SIM traceability, README, changelog and this status file.
+
+Actual checks:
+
+- `$env:CI='true'; npm run validate` — exit 0: lint, formatting, strict typecheck, 98 unit/UI tests, 24 integration/persistence tests, 1 deterministic simulation, production build, deployment artifact check, and 13 Playwright E2E tests.
+- Targeted M14 engine/UI suites passed: loans, vehicle upgrade, advanced content, overnight business hours, save schema 11→12 migration, and Banking/Financials interaction.
+- The 30-day deterministic simulation now records 137,000 cents of personal arrears, 3,501 journal entries, and 27 event resolutions with the expanded event catalogue; ledger validation remains covered.
+- Manual desktop browser and physical mobile checks were not performed. Playwright is headless and uses viewport emulation. Pages was not dispatched and no deployment occurred.
+
+Limitations: business fit-out prices, truck pricing/capacity, and upgrade cost/capacity are provisional. The production JavaScript bundle is 547.33 kB and triggers Vite's 500 kB chunk warning; build succeeds. No service worker, external borrowing service, or real-world financial behavior was introduced.
+
+Acceptance checklist: added content validates with no broken references; loan principal, interest, arrears, repayments and ledger reconcile; negative and boundary loan cases are covered; bar trades overnight; truck upgrade posts an asset cost and is one-time; schema 11 migration preserves existing state. Full automated validation passed, including the M14 E2E loan/report flow at 320 px. Manual desktop/mobile smoke remains unverified.
+
+Handoff: M14 implementation and automated validation are complete; awaiting owner acceptance. Next milestone: M15 only after owner acceptance.
 
 ## M10 acceptance — 2026-12-05
 

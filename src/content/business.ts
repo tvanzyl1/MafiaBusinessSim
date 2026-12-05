@@ -86,6 +86,46 @@ export const BUSINESS_DEFINITIONS: readonly BusinessDefinition[] = [
     upgradeCostCents: 175_000,
     upgradeCapacityPerLevel: 2,
   },
+  {
+    id: "business.garage",
+    name: "Garage",
+    category: "service",
+    requiredPropertyTypeIds: ["property-type.commercial"],
+    fitOutCostCents: 250_000,
+    openingHour: 8,
+    closingHour: 18,
+    customersPerHour: 5,
+    pricePerCustomerCents: 2_400,
+    resourceId: "resource.vehicle-parts",
+    resourceName: "Vehicle parts",
+    unitsPerCustomer: 1,
+    supplyOrderUnits: 12,
+    supplyUnitCostCents: 850,
+    hourlyOperatingCostCents: 350,
+    demandPerDistrictHour: 8,
+    upgradeCostCents: 125_000,
+    upgradeCapacityPerLevel: 2,
+  },
+  {
+    id: "business.bar",
+    name: "Neighborhood Bar",
+    category: "service",
+    requiredPropertyTypeIds: ["property-type.commercial"],
+    fitOutCostCents: 750_000,
+    openingHour: 18,
+    closingHour: 4,
+    customersPerHour: 12,
+    pricePerCustomerCents: 1_200,
+    resourceId: "resource.beverages",
+    resourceName: "Beverages",
+    unitsPerCustomer: 1,
+    supplyOrderUnits: 24,
+    supplyUnitCostCents: 300,
+    hourlyOperatingCostCents: 550,
+    demandPerDistrictHour: 18,
+    upgradeCostCents: 250_000,
+    upgradeCapacityPerLevel: 3,
+  },
 ];
 
 export const BUSINESS_DEMAND_BPS_BY_DISTRICT: Readonly<Record<string, number>> =
@@ -132,7 +172,7 @@ export function validateBusinessContent(): string[] {
       !Number.isSafeInteger(definition.closingHour) ||
       definition.closingHour < 1 ||
       definition.closingHour > 24 ||
-      definition.openingHour >= definition.closingHour ||
+      definition.openingHour === definition.closingHour ||
       !Number.isSafeInteger(definition.customersPerHour) ||
       definition.customersPerHour <= 0 ||
       !Number.isSafeInteger(definition.pricePerCustomerCents) ||

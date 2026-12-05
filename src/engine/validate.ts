@@ -20,10 +20,11 @@ import { validateTerritoryState } from "./territory";
 import { isDevelopmentProperty } from "./territory";
 import { validateManagementState } from "./management";
 import { validateCampaignState } from "./campaign";
+import { validateLoanState } from "./loans";
 
 export function validateState(state: GameState): Result<true> {
   if (
-    state.stateVersion !== 11 ||
+    state.stateVersion !== 12 ||
     !Number.isSafeInteger(state.revision) ||
     state.revision < 0 ||
     !Number.isSafeInteger(state.clockMinute) ||
@@ -157,6 +158,11 @@ export function validateState(state: GameState): Result<true> {
         `Journal transaction ${transaction.id} does not balance.`,
       );
   }
+  if (!validateLoanState(state))
+    return invalid(
+      "INVALID_OPERATION",
+      "Loan balances, payment schedule or arrears do not reconcile.",
+    );
 
   for (const [accountId, account] of Object.entries(state.accounts)) {
     if (balances.get(accountId) !== account.balanceCents)
@@ -512,7 +518,12 @@ function validatePersonalState(state: GameState): boolean {
     if (
       vehicleIds.has(vehicle.vehicleId) ||
       !definition ||
-      vehicle.cargoCapacityUnits !== definition.cargoCapacityUnits ||
+      ![0, 1].includes(vehicle.upgradeLevel) ||
+      (vehicle.upgradeLevel === 1 && !definition.upgrade) ||
+      vehicle.cargoCapacityUnits !==
+        definition.cargoCapacityUnits +
+          vehicle.upgradeLevel *
+            (definition.upgrade?.additionalCargoUnits ?? 0) ||
       !Number.isSafeInteger(vehicle.condition) ||
       vehicle.condition < 0 ||
       vehicle.condition > 100 ||

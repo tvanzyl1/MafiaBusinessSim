@@ -1,6 +1,6 @@
 # M14 — Expanded catalogue and financing
 
-Status: not started. Prerequisite: M13 accepted by owner.
+Status: in progress. M13 accepted by owner on 2026-12-05; owner approved the recommended M14 content tranche and loan terms on 2026-12-05.
 
 ## Read first
 

@@ -125,7 +125,7 @@ export function initializeCampaign(state: GameState): Result<GameState> {
   };
   const initialized: GameState = {
     ...state,
-    stateVersion: 11,
+    stateVersion: state.stateVersion === 10 ? 11 : state.stateVersion,
     campaignState,
     nextId: state.nextId + 1,
     scheduledTasks: [...state.scheduledTasks, task],

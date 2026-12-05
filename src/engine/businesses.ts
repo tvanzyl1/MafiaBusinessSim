@@ -1350,12 +1350,15 @@ function canTrade(
   minute: number,
 ): boolean {
   const hour = Math.floor(minute / MINUTES_PER_HOUR) % 24;
+  const withinHours =
+    definition.openingHour < definition.closingHour
+      ? hour >= definition.openingHour && hour < definition.closingHour
+      : hour >= definition.openingHour || hour < definition.closingHour;
   return (
     business.status === "active" &&
     business.isOpen &&
     business.staffingUnits > 0 &&
-    hour >= definition.openingHour &&
-    hour < definition.closingHour
+    withinHours
   );
 }
 

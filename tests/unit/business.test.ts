@@ -56,13 +56,55 @@ function leasedStall(): { state: GameState; businessId: string } {
 }
 
 describe("M06 business lifecycle and trade", () => {
-  it("validates the three first-business definitions", () => {
+  it("validates the available business definitions", () => {
     expect(BUSINESS_DEFINITIONS.map(({ id }) => id)).toEqual([
       "business.trading-stall",
       "business.laundromat",
       "business.pawn-shop",
+      "business.garage",
+      "business.bar",
     ]);
     expect(validateBusinessContent()).toEqual([]);
+  });
+
+  it("operates a bar through midnight and into its next-day closing hour", () => {
+    let state = initial(10_000_000);
+    const tenanted = advance(state, 10 * 1_440);
+    expect(tenanted.ok).toBe(true);
+    if (!tenanted.ok) return;
+    state = tenanted.value;
+    state = command(state, {
+      type: "buyProperty",
+      propertyId: "property.west-end-tenanted-arcade",
+    });
+    state = command(state, {
+      type: "establishBusiness",
+      propertyId: "property.west-end-tenanted-arcade",
+      definitionId: "business.bar",
+    });
+    const businessId = state.businessState.businesses.at(-1)!.businessId;
+    state = command(state, {
+      type: "fundBusiness",
+      businessId,
+      amountCents: 100_000,
+    });
+    state = command(state, {
+      type: "purchaseBusinessSupply",
+      businessId,
+      units: 150,
+    });
+    const lateEvening = advance(state, 10 * 1_440 + 18 * 60);
+    expect(lateEvening.ok).toBe(true);
+    if (!lateEvening.ok) return;
+    const afterNight = advance(lateEvening.value, 11 * 1_440 + 3 * 60);
+    expect(afterNight.ok).toBe(true);
+    if (!afterNight.ok) return;
+    const bar = afterNight.value.businessState.businesses.find(
+      (entry) => entry.businessId === businessId,
+    )!;
+    expect(bar.customersServed).toBeGreaterThan(12);
+    expect(bar.stockUnits).toBeLessThan(150);
+    expect(validateState(afterNight.value).ok).toBe(true);
   });
 
   it("leases, fits out, funds and trades within hourly demand and available stock", () => {
