@@ -77,6 +77,46 @@ test("exports a committed save and imports it into a fresh slot after preview", 
   expect(profileCount).toBe(2);
 });
 
+test("imports an M14 schema 12 profile into the release schema 13 slot", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Profile name").fill("M14 Returning Player");
+  await page.getByRole("button", { name: "Create local profile" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Welcome back, M14 Returning Player" }),
+  ).toBeVisible();
+  const legacySave = await page.evaluate(() => {
+    const entry = Object.entries(localStorage).find(([key]) =>
+      key.startsWith("neon-syndicate:slot:"),
+    );
+    if (!entry) throw new Error("Created profile was not stored.");
+    const envelope = JSON.parse(entry[1]);
+    envelope.schemaVersion = 12;
+    envelope.contentVersion = "12";
+    envelope.gameVersion = "0.1.0";
+    envelope.buildId = "76f4872c3d10";
+    envelope.gameState.stateVersion = 12;
+    delete envelope.gameState.journalArchive;
+    return JSON.stringify(envelope);
+  });
+  await page.getByRole("button", { name: "Switch profile" }).click();
+  await page.getByLabel("Choose a save file").setInputFiles({
+    name: "m14-profile.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(legacySave),
+  });
+  await expect(page.getByText(/Preview: M14 Returning Player/)).toBeVisible();
+  await page.getByRole("button", { name: "Confirm import" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Welcome back, M14 Returning Player" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(
+    page.getByText(/App 1\.0\.0 · Build .* · Save schema 13/),
+  ).toBeVisible();
+});
+
 test("rejects invalid imports and exposes save failures as a read-only profile", async ({
   page,
 }) => {
@@ -286,7 +326,7 @@ test("shows same-origin updates and saves before the reload", async ({
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
-        appVersion: "0.2.0",
+        appVersion: "1.0.1",
         buildId: "next-build",
         schemaVersion: 13,
       }),
@@ -306,7 +346,7 @@ test("shows same-origin updates and saves before the reload", async ({
         )![1],
       ).revision as number,
   );
-  await expect(page.getByText("Version 0.2.0 is ready.")).toBeVisible();
+  await expect(page.getByText("Version 1.0.1 is ready.")).toBeVisible();
   await page.getByRole("button", { name: "Save and reload" }).click();
   await expect(
     page.getByRole("heading", { name: "Choose your profile" }),
@@ -458,4 +498,40 @@ test("opens campaign guidance and simulated city rankings on a phone viewport", 
       ),
     )
     .toBeLessThanOrEqual(0);
+});
+
+test("reconciles offline time and presents the return summary at 320 px", async ({
+  page,
+}) => {
+  const consoleErrors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") consoleErrors.push(message.text());
+  });
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/");
+  await page.getByLabel("Profile name").fill("Mobile Return Check");
+  await page.getByRole("button", { name: "Create local profile" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Welcome back, Mobile Return Check" }),
+  ).toBeVisible();
+  await page.evaluate(() => {
+    const entry = Object.entries(localStorage).find(([key]) =>
+      key.startsWith("neon-syndicate:slot:"),
+    );
+    if (!entry) throw new Error("Created profile was not stored.");
+    const envelope = JSON.parse(entry[1]);
+    envelope.clock.lastCreditedWallMs -= 120_000;
+    localStorage.setItem(entry[0], JSON.stringify(envelope));
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Select" }).click();
+  await expect(
+    page.getByText(/Return summary: \d+ game minutes credited/),
+  ).toBeVisible();
+  const dimensions = await page.evaluate(() => ({
+    pageWidth: document.documentElement.scrollWidth,
+    viewportWidth: innerWidth,
+  }));
+  expect(dimensions.pageWidth).toBeLessThanOrEqual(dimensions.viewportWidth);
+  expect(consoleErrors).toEqual([]);
 });

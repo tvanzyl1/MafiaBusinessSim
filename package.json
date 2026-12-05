@@ -1,7 +1,7 @@
 {
   "name": "neon-syndicate-1986",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "engines": {
     "node": ">=24",
@@ -16,11 +16,11 @@
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"tests/**/*.{ts,tsx,js}\" \"*.{ts,tsx,js,json,html}\"",
     "typecheck": "tsc -b --pretty",
     "test": "vitest run --project unit --project ui",
-    "test:coverage": "vitest run --project unit --project ui --coverage",
+    "test:coverage": "vitest run --project unit --project ui --project integration --project simulation --project simulation-full --coverage",
     "test:integration": "vitest run --project integration",
     "test:simulation": "vitest run --project simulation",
     "test:simulation:full": "vitest run --project simulation-full",
-    "test:deployment": "node scripts/check-build.js",
+    "test:deployment": "node scripts/check-build.js && node scripts/smoke-project-path.js",
     "test:e2e": "node scripts/run-e2e.js",
     "validate": "npm run lint && npm run format:check && npm run typecheck && npm test && npm run test:integration && npm run test:simulation && npm run build && npm run test:deployment && npm run test:e2e"
   },

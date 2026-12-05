@@ -1,6 +1,6 @@
 # M16 — Release audit and owner-approved Pages deployment
 
-Status: not started. Prerequisite: M15 accepted by owner.
+Status: release-candidate audit and automated validation complete; awaiting explicit owner approval to publish. Prerequisite M15 was accepted by owner.
 
 ## Read first
 
@@ -23,3 +23,7 @@ No public deployment without approval; no new mechanics.
 ## Handoff
 
 Update DEVELOPMENT_STATUS.md and CHANGELOG.md, record material decisions and any unverified items. Report files changed, commands/results, acceptance checklist, known defects and next action. Stop and request owner acceptance; do not start the next milestone. Next: Release maintenance only with owner approval.
+
+## Coverage follow-up — 2026-12-05
+
+Added engine boundary coverage and fixed duplicate applied request IDs in ledger batches. `npm run test:coverage` passed all 150 Vitest tests across 32 files; engine coverage is 86.38% lines and 80.01% branches, meeting the proposed release targets in `docs/20_TEST_STRATEGY.md`. `npm run validate` passed lint, format, typecheck, 118 unit/UI tests, 25 integration tests, 1 simulation test, production build, artifact/project-path smoke and 15 Playwright tests. The 556.01 kB bundle warning remains. No commit, push or deployment was performed; publishing remains gated on explicit owner approval.

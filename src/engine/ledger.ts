@@ -79,6 +79,7 @@ export function recordLedgerTransaction(
   };
   const appliedRequestIds = input.appliedRequestIds ?? [input.requestId];
   if (
+    new Set(appliedRequestIds).size !== appliedRequestIds.length ||
     appliedRequestIds.some((id) => !id.trim() || id.length > 120) ||
     appliedRequestIds.some((id) =>
       hasAppliedRequestId(state.appliedRequestIds, id),

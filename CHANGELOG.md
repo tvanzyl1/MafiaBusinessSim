@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — 1.0.0 release candidate
+
+- Prepared app version 1.0.0 with save schema 13 and a production project-path smoke test covering hashed assets, manifest parity, console errors and narrow-screen overflow.
+- Added M14 schema 12 import coverage, mobile offline-return coverage, Archives table styling, and release-wide test coverage reporting. Public deployment remains pending explicit owner approval.
+- Raised engine coverage to 86.38% lines and 80.01% branches with deterministic boundary suites. Fixed ledger validation to reject duplicate request IDs inside a single transaction batch.
+
 ## Unreleased — M15 retention, simulation and mobile verification
 
 - Reduced engine journal/request-ID copy overhead, added bounded 30-day detailed-ledger retention with monthly archive summaries, preserved durable campaign/loan references, and added schema 12→13 migration plus an Archives view.

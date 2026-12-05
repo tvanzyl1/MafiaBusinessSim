@@ -2,6 +2,9 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 const output = "dist";
+const { version: expectedAppVersion } = JSON.parse(
+  readFileSync("package.json", "utf8"),
+);
 const html = readFileSync(join(output, "index.html"), "utf8");
 const version = JSON.parse(readFileSync(join(output, "version.json"), "utf8"));
 const assetNames = readdirSync(join(output, "assets"));
@@ -26,6 +29,7 @@ if (!assetNames.some((name) => /^index-[\w-]+\.css$/.test(name))) {
 
 if (
   !/^\d+\.\d+\.\d+$/.test(version.appVersion) ||
+  version.appVersion !== expectedAppVersion ||
   !version.buildId ||
   version.schemaVersion !== 13
 ) {

@@ -1,17 +1,17 @@
 # Development status
 
-Status: M15 implementation and automated verification complete; awaiting owner acceptance.
-Active milestone: M15. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14.
+Status: M16 release-candidate audit complete; awaiting explicit approval to publish.
+Active milestone: M16. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15.
 
 | Item                                   | Status                                                                                                                                                                                                       |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Game concept and confirmed decisions   | Documented                                                                                                                                                                                                   |
 | Provisional tuning and design defaults | Documented; M15 simulation review recorded below; balance remains provisional                                                                                                                              |
 | Repository/tooling                     | Implemented: Node 24 pin, npm lockfile, strict TypeScript, React/Vite/Zustand, lint/format and test scripts                                                                                                  |
-| Simulation and UI                      | M01 deterministic engine; M04 personal economy; M05 city/property market; M06 businesses; M07 crew/logistics; M08 events and police pressure; M09 organizations; M10 rival economies and competitive markets; M11 territory and development; M12 managers and automation; M13 campaign and achievements; M14 catalogue, loans and financial reporting |
-| Saves/migrations                       | M02 local versioned slots; migrations through M14 schema 11→12 and M15 schema 12→13; detailed ledger retention and monthly archive summaries                                                                 |
+| Simulation and UI                      | M01 deterministic engine; M04 personal economy; M05 city/property market; M06 businesses; M07 crew/logistics; M08 events and police pressure; M09 organizations; M10 rival economies and competitive markets; M11 territory and development; M12 managers and automation; M13 campaign and achievements; M14 catalogue, loans and financial reporting; M15 bounded archives and retention |
+| Saves/migrations                       | M02 local versioned slots; migration chain through M15 schema 12→13; detailed ledger retention, monthly archive summaries and compatibility checks                                                                 |
 | CI and deployment                      | CI validation; manual Pages workflow deploys validated `dist` through the `github-pages` environment                                                                                                           |
-| Automated tests                        | M15 `npm run validate` passed: 98 unit/UI, 25 integration/persistence, 1 simulation and 13 E2E tests, plus lint, format, typecheck, production build and deployment artifact check; full seeded simulation and coverage also passed |
+| Automated tests                        | M16 `npm run validate` passed: 118 unit/UI, 25 integration/persistence, 1 simulation and 15 E2E tests, plus lint, format, typecheck, 1.0.0 build, project-path smoke and deployment artifact check |
 
 ## M12 acceptance — 2026-12-05
 
@@ -89,6 +89,24 @@ Actual checks on Windows x64 with Node v26.14.0 (processor and memory queries we
 - Playwright exercised Archives at 320 px and found no horizontal overflow. Headless browser checks are viewport emulation; manual desktop browser and physical mobile-device checks were not performed. Production build succeeds with a 555.98 kB JavaScript chunk warning. Pages was not dispatched; no public deployment, commit, or push occurred.
 
 Known tradeoff: a standalone request ID can be reused after it ages out of the recent cache. `system.*` IDs and durable settlement references remain retained. This behavior is disclosed in proposed P33 and needs owner review. M15 implementation and automated checks are complete; stop here for owner acceptance before M16.
+
+## M15 acceptance — 2026-12-05
+
+Owner accepted M15 and authorized progression to M16. P33 remains proposed; milestone acceptance does not promote provisional values to confirmed decisions.
+
+## M16 scope — 2026-12-05
+
+Owner authorized the M16 release audit. Scope: final quality and compatibility audit, project-path production build smoke, prior-save migration/import/export, update manifest and save-before-reload flow, responsive/offline checks, deployment workflow review and release handoff. Public deployment remains gated on explicit owner approval.
+
+## M16 release-candidate handoff — 2026-12-05
+
+Prepared version 1.0.0 with save schema 13. The final `npm run validate` passed: lint, format, typecheck, 118 unit/UI tests, 25 integration/persistence tests, 1 simulation test, production build, deployment artifact check, project-path browser smoke, and all 15 Playwright E2E tests. The E2E suite imports an M14 schema 12 save into schema 13, verifies update save-before-reload, and resumes a saved profile after offline time at 320 px. The project-path smoke serves `dist` at `/MafiaBusinessSim/` and checks app/manifest version parity, hashed JS/CSS loading, no failed requests or console errors, and no 320 px horizontal overflow. Latest validated manifest: app 1.0.0, build `2a5b4075c483`, schema 13. JS `index-BbT-5V-X.js` and CSS `index-D2toaoBT.css` are content-hashed; the candidate JS asset changed with the final source fix.
+
+Live Pages audit at [the project URL](https://tvanzyl1.github.io/MafiaBusinessSim/) returned HTTP 200 for the site, both assets and `version.json`. The deployed build remains M14: app 0.1.0, build `76f4872c3d10`, schema 12. The live page had zero browser console errors; at 320 px its profile selector measured 320 px wide. Current and candidate project paths match. The candidate update flow is exercised locally with a changed same-origin manifest and confirms save-before-reload; the live site has not yet been updated, so post-deployment update behavior remains unverified.
+
+`npm run test:coverage` — exit 0 across all 150 Vitest tests in 32 files: 81.06% lines, 73.58% branches, 78.59% statements and 79.01% functions overall. Engine coverage is 86.38% lines and 80.01% branches, meeting the proposed 85%/80% engine targets in docs/20. Added focused boundaries for engine state, event validation, journal archives and development tasks. Coverage also exposed that `recordLedgerTransaction` did not reject duplicate IDs within one `appliedRequestIds` batch; it now rejects them atomically, with a regression test. The build’s 556.01 kB JavaScript chunk warning remains. A credential-pattern scan found no matches. Action metadata review confirms checkout@v7, setup-node@v7, deploy-pages@v5 and the upload-pages-artifact@v5 composite’s nested upload-artifact@v7 use Node 24. The Pages workflow validates and uploads `dist` in a build job, then deploys only through the `github-pages` environment after that job succeeds; it is manual `workflow_dispatch` with least-privilege job permissions.
+
+The current live site received a desktop browser smoke through Playwright; physical iOS Safari and Android Chrome checks were unavailable. GitHub Pages environment required-reviewer settings and repository Pages source were not inspected. No commit, push or public deployment was performed. The current worktree contains the M15/M16 candidate changes, so they must be committed and pushed before the workflow can deploy them. M16 is ready for owner review, but publishing 1.0.0 requires explicit approval; afterward, verify the deployed 1.0.0 manifest and assets, update banner/reload flow, console, save migration and mobile viewport before acceptance.
 
 ## M10 acceptance — 2026-12-05
 
