@@ -289,7 +289,7 @@ test("shows same-origin updates and saves before the reload", async ({
       body: JSON.stringify({
         appVersion: "0.2.0",
         buildId: "next-build",
-        schemaVersion: 7,
+        schemaVersion: 8,
       }),
     }),
   );

@@ -63,12 +63,29 @@ export function initializeOrganizationState(): {
       currency: "USD",
       balanceCents: 0,
     };
+    const arrearsAccountId = organizationArrearsAccountId(
+      definition.organizationId,
+    );
+    accounts[arrearsAccountId] = {
+      id: arrearsAccountId,
+      currency: "USD",
+      balanceCents: 0,
+    };
     const propertyAccountId = propertyAssetAccountId(definition.organizationId);
     accounts[propertyAccountId] = {
       id: propertyAccountId,
       currency: "USD",
       balanceCents: 0,
     };
+    for (const assetType of ["business_equipment", "business_inventory"]) {
+      const assetAccountId =
+        "account.organization." + definition.organizationId + "." + assetType;
+      accounts[assetAccountId] = {
+        id: assetAccountId,
+        currency: "USD",
+        balanceCents: 0,
+      };
+    }
   }
   accounts["account.external.organization_assets"] = {
     id: "account.external.organization_assets",
@@ -273,8 +290,13 @@ export function validateOrganizationState(state: GameState): boolean {
         propertyAssetAccountId(organization.organizationId) ||
       !state.accounts[organization.treasuryAccountId] ||
       !state.accounts[organization.propertyAssetAccountId] ||
+      !state.accounts[
+        organizationArrearsAccountId(organization.organizationId)
+      ] ||
       state.accounts[organization.treasuryAccountId]!.balanceCents < 0 ||
       state.accounts[organization.propertyAssetAccountId]!.balanceCents < 0 ||
+      state.accounts[organizationArrearsAccountId(organization.organizationId)]!
+        .balanceCents > 0 ||
       (organization.definitionId !== null &&
         !ORGANIZATION_DEFINITIONS.some(
           (definition) =>
@@ -652,6 +674,21 @@ function foundOrganization(
         [accountId]: { id: accountId, currency: "USD", balanceCents: 0 },
         [propertyAccountId]: {
           id: propertyAccountId,
+          currency: "USD",
+          balanceCents: 0,
+        },
+        [organizationArrearsAccountId(organizationId)]: {
+          id: organizationArrearsAccountId(organizationId),
+          currency: "USD",
+          balanceCents: 0,
+        },
+        ["account.organization." + organizationId + ".business_equipment"]: {
+          id: "account.organization." + organizationId + ".business_equipment",
+          currency: "USD",
+          balanceCents: 0,
+        },
+        ["account.organization." + organizationId + ".business_inventory"]: {
+          id: "account.organization." + organizationId + ".business_inventory",
           currency: "USD",
           balanceCents: 0,
         },
@@ -1036,6 +1073,10 @@ function treasuryAccountId(organizationId: string): string {
 
 function propertyAssetAccountId(organizationId: string): string {
   return `account.organization.${organizationId}.property_assets`;
+}
+
+function organizationArrearsAccountId(organizationId: string): string {
+  return `account.organization.${organizationId}.business_arrears`;
 }
 
 function generatedMemberId(number: number): string {

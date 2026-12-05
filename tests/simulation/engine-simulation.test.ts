@@ -7,7 +7,7 @@ import {
 } from "../../src/engine";
 
 describe("headless engine smoke simulation", () => {
-  it("settles ordered scheduled credits and personal costs over a bounded 30-day run", () => {
+  it("settles scheduled credits, personal costs and rival markets over 30 days", () => {
     const created = createInitialState({ seed: 30, startingCashCents: 10_000 });
     if (!created.ok) throw new Error(created.error.message);
     let state = created.value;
@@ -27,14 +27,19 @@ describe("headless engine smoke simulation", () => {
       expect(validateState(state).ok).toBe(true);
     }
     expect(state.clockMinute).toBe(43_200);
-    expect(state.accounts["account.player.cash"]?.balanceCents).toBe(0);
-    expect(state.personal.arrearsCents).toBe(137_000);
-    expect(state.scheduledTasks).toHaveLength(5);
-    expect(state.journal).toHaveLength(96);
+    expect(state.accounts["account.player.cash"]?.balanceCents).toBe(500);
+    expect(state.personal.arrearsCents).toBe(138_000);
+    expect(state.scheduledTasks).toHaveLength(10);
+    expect(state.journal).toHaveLength(3_482);
+    expect(
+      state.businessState.businesses.some(
+        (business) => business.status === "active",
+      ),
+    ).toBe(true);
     expect(
       state.journal.filter(
         (transaction) => transaction.cause === "event_resolution",
       ),
-    ).toHaveLength(4);
+    ).toHaveLength(8);
   });
 });

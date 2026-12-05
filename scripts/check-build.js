@@ -6,9 +6,13 @@ const html = readFileSync(join(output, "index.html"), "utf8");
 const version = JSON.parse(readFileSync(join(output, "version.json"), "utf8"));
 const assetNames = readdirSync(join(output, "assets"));
 
-if (!html.includes('src="./assets/') || !html.includes('href="./assets/')) {
+if (
+  !html.includes('src="./assets/') ||
+  !html.includes('href="./assets/') ||
+  html.includes("/src/main.tsx")
+) {
   throw new Error(
-    "Built HTML must reference assets with relative paths for project subpath hosting.",
+    "Built HTML must reference relative production assets, not Vite source modules.",
   );
 }
 
@@ -23,7 +27,7 @@ if (!assetNames.some((name) => /^index-[\w-]+\.css$/.test(name))) {
 if (
   !/^\d+\.\d+\.\d+$/.test(version.appVersion) ||
   !version.buildId ||
-  version.schemaVersion !== 7
+  version.schemaVersion !== 8
 ) {
   throw new Error(
     "version.json must contain valid app, build and schema versions.",

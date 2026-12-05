@@ -91,13 +91,24 @@ export function OrganizationApp({
                 ? member.permissions.join(", ")
                 : "Member access"}
             </p>
-            <p>
-              Organization treasury:{" "}
-              {formatMoney(
-                state.accounts[organization.treasuryAccountId]?.balanceCents ??
-                  0,
-              )}
-            </p>
+            {organization.kind === "player_founded" ||
+            member.permissions.includes("treasury") ? (
+              <p>
+                Organization treasury:{" "}
+                {formatMoney(
+                  state.accounts[organization.treasuryAccountId]
+                    ?.balanceCents ?? 0,
+                )}
+              </p>
+            ) : (
+              <p>
+                Treasury estimate:{" "}
+                {treasuryEstimate(
+                  state.accounts[organization.treasuryAccountId]
+                    ?.balanceCents ?? 0,
+                )}
+              </p>
+            )}
             <p>
               Base:{" "}
               {organization.basePropertyId
@@ -305,6 +316,10 @@ export function OrganizationApp({
                       Leader: {definition.leaderName} · Base:{" "}
                       {propertyName(definition.basePropertyId)}
                     </p>
+                    <p>
+                      Public activity estimate:{" "}
+                      {publicFactionActivity(state, existing.organizationId)}
+                    </p>
                     <button
                       type="button"
                       disabled={loading || existing.status !== "active"}
@@ -487,4 +502,23 @@ function districtName(districtId: string): string {
 
 function formatMoney(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
+}
+
+function treasuryEstimate(cents: number): string {
+  if (cents < 100_000) return "strained";
+  if (cents < 500_000) return "limited";
+  if (cents < 1_000_000) return "steady";
+  return "strong";
+}
+
+function publicFactionActivity(state: SaveEnvelope["gameState"], id: string) {
+  const businesses = state.businessState.businesses.filter(
+    (business) => business.ownerId === id && business.status === "active",
+  ).length;
+  const properties = state.realEstate.properties.filter(
+    (property) => property.ownerId === id,
+  ).length;
+  if (businesses > 0) return "operating locally";
+  if (properties > 1) return "expanding holdings";
+  return "quiet";
 }

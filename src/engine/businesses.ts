@@ -11,6 +11,10 @@ import {
   BUSINESS_STORAGE_CAPACITY_UNITS,
   WORKER_CUSTOMERS_PER_HOUR,
 } from "../content/workforce";
+import {
+  currentSupplyUnitPriceCents,
+  supplierPriceIndexBps,
+} from "./marketPricing";
 import type {
   BusinessCommand,
   BusinessHourTask,
@@ -30,6 +34,30 @@ export function executeBusinessCommand(
   state: GameState,
   command: BusinessCommand,
 ): Result<GameState> {
+  return executeBusinessCommandAsOwner(state, command, state.playerId);
+}
+
+export function executeFactionBusinessCommand(
+  state: GameState,
+  command: BusinessCommand,
+  organizationId: string,
+): Result<GameState> {
+  const faction = state.organizationState.organizations.some(
+    (entry) =>
+      entry.organizationId === organizationId &&
+      entry.kind === "faction" &&
+      entry.status === "active",
+  );
+  if (!faction)
+    return failure("INVALID_OPERATION", "Faction authority is unavailable.");
+  return executeBusinessCommandAsOwner(state, command, organizationId);
+}
+
+function executeBusinessCommandAsOwner(
+  state: GameState,
+  command: BusinessCommand,
+  ownerId: string,
+): Result<GameState> {
   if (!validRequestId(command.requestId))
     return failure(
       "INVALID_REQUEST_ID",
@@ -39,13 +67,23 @@ export function executeBusinessCommand(
     return failure("DUPLICATE_REQUEST", "Request ID has already been applied.");
   if (validateBusinessContent().length > 0)
     return failure("INVALID_BUSINESS", "Business content is invalid.");
+  if (command.type !== "establishBusiness") {
+    const business = state.businessState.businesses.find(
+      (entry) => entry.businessId === command.businessId,
+    );
+    if (!business || business.ownerId !== ownerId)
+      return failure(
+        "INVALID_OPERATION",
+        "Only the business owner can issue this command.",
+      );
+  }
   switch (command.type) {
     case "establishBusiness":
-      return establishBusiness(state, command);
+      return establishBusiness(state, command, ownerId);
     case "purchaseBusinessSupply":
       return purchaseSupply(state, command);
     case "fundBusiness":
-      return fundBusiness(state, command);
+      return fundBusiness(state, command, ownerId);
     case "setBusinessPrice":
       return setBusinessPrice(state, command);
     case "setBusinessOpen":
@@ -55,7 +93,7 @@ export function executeBusinessCommand(
     case "upgradeBusiness":
       return upgradeBusiness(state, command);
     case "closeBusiness":
-      return closeBusiness(state, command);
+      return closeBusiness(state, command, state.clockMinute, ownerId);
     case "payBusinessArrears":
       return payBusinessArrears(state, command);
     case "sellBusiness":
@@ -123,7 +161,10 @@ export function settleBusinessHourBatch(
         ...(unpaidCents > 0
           ? [
               {
-                accountId: "account.player.business_arrears",
+                accountId: businessArrearsAccountId(
+                  business.ownerId,
+                  state.playerId,
+                ),
                 deltaCents: -unpaidCents,
               },
             ]
@@ -171,7 +212,9 @@ export function settleBusinessHourBatch(
       (entry) => entry.id === group[0]!.propertyId,
     )!.districtId;
     const districtFactor =
-      BUSINESS_DEMAND_BPS_BY_DISTRICT[districtId] ?? 10_000;
+      state.rivalEconomyState.districtDemandBps[districtId] ??
+      BUSINESS_DEMAND_BPS_BY_DISTRICT[districtId] ??
+      10_000;
     const baseDemand = Math.max(
       ...group.map((business) => definitionFor(business).demandPerDistrictHour),
     );
@@ -242,7 +285,10 @@ export function settleBusinessHourBatch(
             deltaCents: -revenueCents,
           },
           {
-            accountId: "account.asset.business_inventory",
+            accountId: businessInventoryAccountId(
+              business.ownerId,
+              state.playerId,
+            ),
             deltaCents: -cogsCents,
           },
           { accountId: "account.expense.business_cogs", deltaCents: cogsCents },
@@ -304,6 +350,7 @@ export function settleBusinessHourBatch(
 function establishBusiness(
   state: GameState,
   command: Extract<BusinessCommand, { type: "establishBusiness" }>,
+  ownerId: string,
 ): Result<GameState> {
   const definition = BUSINESS_DEFINITIONS.find(
     (entry) => entry.id === command.definitionId,
@@ -323,17 +370,28 @@ function establishBusiness(
     (entry) =>
       entry.propertyId === command.propertyId && entry.status === "active",
   );
+  const organization =
+    ownerId === state.playerId
+      ? undefined
+      : state.organizationState.organizations.find(
+          (entry) =>
+            entry.organizationId === ownerId &&
+            entry.kind === "faction" &&
+            entry.status === "active",
+        );
   const hasOccupancy =
-    property.ownerId === state.playerId || lease?.tenantId === state.playerId;
+    property.ownerId === ownerId || lease?.tenantId === ownerId;
   const hasFit = definition.requiredPropertyTypeIds.includes(
     propertyDefinition.propertyTypeId,
   );
   if (
     !hasOccupancy ||
     !hasFit ||
-    !DISTRICT_DEFINITIONS.find(
-      (entry) => entry.id === propertyDefinition.districtId,
-    )?.initiallyAccessible
+    (ownerId === state.playerId &&
+      !DISTRICT_DEFINITIONS.find(
+        (entry) => entry.id === propertyDefinition.districtId,
+      )?.initiallyAccessible) ||
+    (ownerId !== state.playerId && !organization)
   )
     return failure(
       "INVALID_BUSINESS",
@@ -349,7 +407,9 @@ function establishBusiness(
       "INVALID_BUSINESS",
       "This property already has an active business.",
     );
-  const cash = state.accounts["account.player.cash"];
+  const ownerCashAccountId =
+    organization?.treasuryAccountId ?? "account.player.cash";
+  const cash = state.accounts[ownerCashAccountId];
   if (!cash)
     return failure("INVALID_ACCOUNT", "Player cash account is missing.");
   if (cash.balanceCents < definition.fitOutCostCents)
@@ -375,11 +435,11 @@ function establishBusiness(
     cause: "business_establishment",
     postings: [
       {
-        accountId: "account.player.cash",
+        accountId: ownerCashAccountId,
         deltaCents: -definition.fitOutCostCents,
       },
       {
-        accountId: "account.asset.business_equipment",
+        accountId: businessEquipmentAccountId(ownerId, state.playerId),
         deltaCents: definition.fitOutCostCents,
       },
     ],
@@ -389,7 +449,7 @@ function establishBusiness(
     businessId,
     definitionId: definition.id,
     propertyId: command.propertyId,
-    ownerId: state.playerId,
+    ownerId,
     status: "active",
     establishedMinute: state.clockMinute,
     isOpen: true,
@@ -458,7 +518,8 @@ function purchaseSupply(
       "INVALID_INVENTORY",
       "Supply exceeds available stock or business storage capacity.",
     );
-  const costCents = command.units * definition.supplyUnitCostCents;
+  const unitCostCents = currentSupplyUnitPriceCents(state, definition);
+  const costCents = command.units * unitCostCents;
   if (
     !Number.isSafeInteger(costCents) ||
     !Number.isSafeInteger(business.stockUnits + command.units) ||
@@ -478,7 +539,10 @@ function purchaseSupply(
     cause: "business_supply_purchase",
     postings: [
       { accountId: cashId, deltaCents: -costCents },
-      { accountId: "account.asset.business_inventory", deltaCents: costCents },
+      {
+        accountId: businessInventoryAccountId(business.ownerId, state.playerId),
+        deltaCents: costCents,
+      },
     ],
   });
   if (!transaction.ok) return transaction;
@@ -487,15 +551,25 @@ function purchaseSupply(
     stockCostCents: business.stockCostCents + costCents,
   });
   if (!updated.ok) return updated;
+  const supplierStock = {
+    ...updated.value.workforceState.supplierStock,
+    [definition.resourceId]: availableSupplierUnits - command.units,
+  };
   return {
     ok: true,
     value: {
       ...updated.value,
       workforceState: {
         ...updated.value.workforceState,
-        supplierStock: {
-          ...updated.value.workforceState.supplierStock,
-          [definition.resourceId]: availableSupplierUnits - command.units,
+        supplierStock,
+      },
+      rivalEconomyState: {
+        ...updated.value.rivalEconomyState,
+        supplierPriceBps: {
+          ...updated.value.rivalEconomyState.supplierPriceBps,
+          [definition.resourceId]: supplierPriceIndexBps(
+            supplierStock[definition.resourceId] ?? 0,
+          ),
         },
       },
     },
@@ -505,6 +579,7 @@ function purchaseSupply(
 function fundBusiness(
   state: GameState,
   command: Extract<BusinessCommand, { type: "fundBusiness" }>,
+  ownerId: string,
 ): Result<GameState> {
   const business = activeBusiness(state, command.businessId);
   if (!business)
@@ -514,7 +589,15 @@ function fundBusiness(
       "INVALID_AMOUNT",
       "Funding must be positive safe integer cents.",
     );
-  const personalCash = state.accounts["account.player.cash"];
+  const sourceAccountId =
+    ownerId === state.playerId
+      ? "account.player.cash"
+      : state.organizationState.organizations.find(
+          (entry) => entry.organizationId === ownerId,
+        )?.treasuryAccountId;
+  const personalCash = sourceAccountId
+    ? state.accounts[sourceAccountId]
+    : undefined;
   const businessCashId = businessCashAccountId(business.businessId);
   const businessCash = state.accounts[businessCashId];
   if (!personalCash || !businessCash)
@@ -522,7 +605,7 @@ function fundBusiness(
   if (personalCash.balanceCents < command.amountCents)
     return failure(
       "INSUFFICIENT_FUNDS",
-      "Personal cash is too low for this transfer.",
+      "Owner treasury is too low for this transfer.",
     );
   if (!Number.isSafeInteger(businessCash.balanceCents + command.amountCents))
     return failure(
@@ -534,7 +617,7 @@ function fundBusiness(
     minute: state.clockMinute,
     cause: "business_funding",
     postings: [
-      { accountId: "account.player.cash", deltaCents: -command.amountCents },
+      { accountId: sourceAccountId!, deltaCents: -command.amountCents },
       { accountId: businessCashId, deltaCents: command.amountCents },
     ],
   });
@@ -623,7 +706,7 @@ function upgradeBusiness(
     postings: [
       { accountId: cashId, deltaCents: -definition.upgradeCostCents },
       {
-        accountId: "account.asset.business_equipment",
+        accountId: businessEquipmentAccountId(business.ownerId, state.playerId),
         deltaCents: definition.upgradeCostCents,
       },
     ],
@@ -652,6 +735,7 @@ export function closeBusinessesForLeaseEnd(
         businessId: business.businessId,
       },
       minute,
+      business.ownerId,
     );
     if (!result.ok) return result;
     draft = result.value;
@@ -663,6 +747,7 @@ function closeBusiness(
   state: GameState,
   command: Extract<BusinessCommand, { type: "closeBusiness" }>,
   minute = state.clockMinute,
+  ownerId = state.playerId,
 ): Result<GameState> {
   const business = activeBusiness(state, command.businessId);
   if (!business)
@@ -684,13 +769,24 @@ function closeBusiness(
     ...(cash.balanceCents > 0
       ? [
           { accountId: cashId, deltaCents: -cash.balanceCents },
-          { accountId: "account.player.cash", deltaCents: cash.balanceCents },
+          {
+            accountId:
+              ownerId === state.playerId
+                ? "account.player.cash"
+                : state.organizationState.organizations.find(
+                    (entry) => entry.organizationId === ownerId,
+                  )!.treasuryAccountId,
+            deltaCents: cash.balanceCents,
+          },
         ]
       : []),
     ...(inventoryCost > 0
       ? [
           {
-            accountId: "account.asset.business_inventory",
+            accountId: businessInventoryAccountId(
+              business.ownerId,
+              state.playerId,
+            ),
             deltaCents: -inventoryCost,
           },
           {
@@ -702,7 +798,10 @@ function closeBusiness(
     ...(equipmentBookValue > 0
       ? [
           {
-            accountId: "account.asset.business_equipment",
+            accountId: businessEquipmentAccountId(
+              business.ownerId,
+              state.playerId,
+            ),
             deltaCents: -equipmentBookValue,
           },
           {
@@ -877,7 +976,7 @@ function sellBusiness(
         ]
       : []),
     {
-      accountId: "account.asset.business_equipment",
+      accountId: businessEquipmentAccountId(business.ownerId, state.playerId),
       deltaCents: -equipmentBookValue,
     },
     {
@@ -887,7 +986,10 @@ function sellBusiness(
     ...(inventoryProceeds > 0
       ? [
           {
-            accountId: "account.asset.business_inventory",
+            accountId: businessInventoryAccountId(
+              business.ownerId,
+              state.playerId,
+            ),
             deltaCents: -inventoryProceeds,
           },
           {
@@ -1006,7 +1108,11 @@ export function validateBusinessState(state: GameState): boolean {
   const activeProperties = new Set<string>();
   let equipmentValue = 0;
   let inventoryValue = 0;
+  const equipmentByOwner = new Map<string, number>();
+  const inventoryByOwner = new Map<string, number>();
   let arrears = 0;
+  let playerArrears = 0;
+  const factionArrears = new Map<string, number>();
   for (const business of businesses) {
     const businessNumber = /^business-(\d{6})$/.exec(business.businessId);
     const definition = content.get(business.definitionId);
@@ -1020,22 +1126,31 @@ export function validateBusinessState(state: GameState): boolean {
       (entry) =>
         entry.propertyId === business.propertyId && entry.status === "active",
     );
+    const ownerIsKnown =
+      (business.status === "sold" && business.ownerId === "owner.market") ||
+      business.ownerId === state.playerId ||
+      state.organizationState.organizations.some(
+        (organization) =>
+          organization.organizationId === business.ownerId &&
+          organization.kind === "faction",
+      );
     const hasOccupancy =
-      property?.ownerId === state.playerId ||
-      lease?.tenantId === state.playerId;
+      property?.ownerId === business.ownerId ||
+      lease?.tenantId === business.ownerId;
     if (
       !definition ||
       !businessNumber ||
       Number(businessNumber[1]) >= state.businessState.nextBusinessNumber ||
       !propertyDefinition ||
       !property ||
+      !ownerIsKnown ||
       (business.status === "active" && !hasOccupancy) ||
       !definition.requiredPropertyTypeIds.includes(
         propertyDefinition.propertyTypeId,
       ) ||
       ids.has(business.businessId) ||
       !business.businessId.trim() ||
-      (business.status !== "sold" && business.ownerId !== state.playerId) ||
+      (business.status !== "sold" && !ownerIsKnown) ||
       (business.status === "sold" && business.ownerId !== "owner.market") ||
       !["active", "closed", "sold"].includes(business.status) ||
       !Number.isSafeInteger(business.establishedMinute) ||
@@ -1107,10 +1222,27 @@ export function validateBusinessState(state: GameState): boolean {
           task.dueMinute === business.nextTradeMinute,
       );
       if (matchingTasks.length !== 1) return false;
-      equipmentValue +=
+      const equipment =
         definition.fitOutCostCents +
         business.upgradeLevel * definition.upgradeCostCents;
-      inventoryValue += business.stockCostCents + business.inboundCostCents;
+      const inventory = business.stockCostCents + business.inboundCostCents;
+      equipmentValue += equipment;
+      inventoryValue += inventory;
+      equipmentByOwner.set(
+        business.ownerId,
+        (equipmentByOwner.get(business.ownerId) ?? 0) + equipment,
+      );
+      inventoryByOwner.set(
+        business.ownerId,
+        (inventoryByOwner.get(business.ownerId) ?? 0) + inventory,
+      );
+      if (
+        !Number.isSafeInteger(equipmentValue) ||
+        !Number.isSafeInteger(inventoryValue) ||
+        !Number.isSafeInteger(equipmentByOwner.get(business.ownerId)) ||
+        !Number.isSafeInteger(inventoryByOwner.get(business.ownerId))
+      )
+        return false;
     } else if (
       state.scheduledTasks.some(
         (task) =>
@@ -1122,16 +1254,39 @@ export function validateBusinessState(state: GameState): boolean {
     }
     arrears += business.arrearsCents;
     if (!Number.isSafeInteger(arrears)) return false;
+    if (business.ownerId === state.playerId) {
+      playerArrears += business.arrearsCents;
+      if (!Number.isSafeInteger(playerArrears)) return false;
+    } else if (business.ownerId !== "owner.market") {
+      const ownerArrears =
+        (factionArrears.get(business.ownerId) ?? 0) + business.arrearsCents;
+      if (!Number.isSafeInteger(ownerArrears)) return false;
+      factionArrears.set(business.ownerId, ownerArrears);
+    }
     ids.add(business.businessId);
   }
   return (
     arrears === state.businessState.totalArrearsCents &&
     state.accounts["account.asset.business_equipment"]?.balanceCents ===
-      equipmentValue &&
+      (equipmentByOwner.get(state.playerId) ?? 0) &&
     state.accounts["account.asset.business_inventory"]?.balanceCents ===
-      inventoryValue &&
+      (inventoryByOwner.get(state.playerId) ?? 0) &&
     state.accounts["account.player.business_arrears"]?.balanceCents ===
-      -arrears &&
+      -playerArrears &&
+    state.organizationState.organizations
+      .filter((organization) => organization.kind === "faction")
+      .every((organization) => {
+        const prefix =
+          "account.organization." + organization.organizationId + ".";
+        return (
+          state.accounts[prefix + "business_arrears"]?.balanceCents ===
+            -(factionArrears.get(organization.organizationId) ?? 0) &&
+          state.accounts[prefix + "business_equipment"]?.balanceCents ===
+            (equipmentByOwner.get(organization.organizationId) ?? 0) &&
+          state.accounts[prefix + "business_inventory"]?.balanceCents ===
+            (inventoryByOwner.get(organization.organizationId) ?? 0)
+        );
+      }) &&
     businesses.every(
       (business) =>
         Boolean(state.accounts[businessCashAccountId(business.businessId)]) &&
@@ -1169,7 +1324,7 @@ function canTrade(
   );
 }
 
-function allocateWeightedDemand(
+export function allocateWeightedDemand(
   demand: number,
   caps: number[],
   weights: number[],
@@ -1248,6 +1403,27 @@ function activeBusiness(
 
 export function businessCashAccountId(businessId: string): string {
   return `account.business.${businessId}.cash`;
+}
+
+function businessArrearsAccountId(ownerId: string, playerId: string): string {
+  return ownerId === playerId
+    ? "account.player.business_arrears"
+    : "account.organization." + ownerId + ".business_arrears";
+}
+
+function businessEquipmentAccountId(ownerId: string, playerId: string): string {
+  return ownerId === playerId
+    ? "account.asset.business_equipment"
+    : "account.organization." + ownerId + ".business_equipment";
+}
+
+export function businessInventoryAccountId(
+  ownerId: string,
+  playerId: string,
+): string {
+  return ownerId === playerId
+    ? "account.asset.business_inventory"
+    : "account.organization." + ownerId + ".business_inventory";
 }
 
 function nextHour(minute: number): number {

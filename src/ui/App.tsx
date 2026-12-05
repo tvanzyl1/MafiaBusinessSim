@@ -1080,7 +1080,7 @@ function Personnel({
     (d) => !active.some((e) => e.definitionId === d.id),
   );
   const businesses = state.businessState.businesses.filter(
-    (b) => b.status === "active",
+    (b) => b.status === "active" && b.ownerId === state.playerId,
   );
   const arrears = state.workforceState.payrollArrearsCents;
   return (

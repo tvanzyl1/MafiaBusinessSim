@@ -50,7 +50,8 @@ export type JournalTransaction = {
     | "external_delivery_fee"
     | "event_resolution"
     | "police_fine"
-    | "organization_transfer";
+    | "organization_transfer"
+    | "rival_capitalization";
   requestId: string;
   postings: Posting[];
 };
@@ -144,6 +145,12 @@ export type PoliceClosureEndTask = {
   phase: number;
   kind: "police_closure_end";
   closureId: string;
+};
+export type RivalDecisionTask = {
+  id: string;
+  dueMinute: number;
+  phase: number;
+  kind: "rival_decision";
 };
 
 export type EventTargetType = "player" | "business" | "vehicle" | "district";
@@ -244,6 +251,29 @@ export type OrganizationState = {
   nextMemberNumber: number;
 };
 
+export type RivalFactionRuntime = {
+  organizationId: string;
+  status: "active" | "insolvent";
+  decisionCount: number;
+  lastDecisionMinute: number;
+  lastAction:
+    | "none"
+    | "hold"
+    | "buy_property"
+    | "establish_business"
+    | "restock"
+    | "insolvent";
+  lastReason: string;
+};
+export type RivalEconomyState = {
+  factions: RivalFactionRuntime[];
+  nextDecisionMinute: number;
+  nextMarketRefreshMinute: number;
+  districtDemandBps: Record<string, number>;
+  districtAssetPriceBps: Record<string, number>;
+  supplierPriceBps: Record<string, number>;
+};
+
 export type BusinessInstance = {
   businessId: string;
   definitionId: string;
@@ -325,7 +355,8 @@ export type ScheduledTask =
   | EventCheckTask
   | EventDeadlineTask
   | HeatRecoveryTask
-  | PoliceClosureEndTask;
+  | PoliceClosureEndTask
+  | RivalDecisionTask;
 
 export type ContactInstance = {
   id: string;
@@ -402,7 +433,7 @@ export type RealEstateState = {
 };
 
 export type GameState = {
-  stateVersion: 7;
+  stateVersion: 8;
   revision: number;
   clockMinute: number;
   playerId: string;
@@ -418,6 +449,7 @@ export type GameState = {
   workforceState: WorkforceState;
   eventSystem: EventSystemState;
   organizationState: OrganizationState;
+  rivalEconomyState: RivalEconomyState;
 };
 
 export type DomainErrorCode =

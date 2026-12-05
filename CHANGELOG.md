@@ -1,5 +1,10 @@
 # Changelog
 
+## GitHub Pages deployment maintenance
+
+- Updated the manual Pages workflow to deploy the validated `dist` artifact through the `github-pages` environment, and upgraded the Pages artifact action to a Node 24-compatible release.
+- Extended the build artifact check to reject Vite's unbuilt `/src/main.tsx` development entrypoint.
+
 ## M07 — Crew and logistics
 
 - Added persistent worker, driver and security recruitment, business assignment, daily payroll, arrears and dismissal.
@@ -12,10 +17,16 @@
 - Added abstract heat, investigations, temporary business closures, fictional legal/corruption options and difficulty-specific offline outcomes. Save schema 6 migrates schema 5 saves while preserving existing progress.
 - Added Messages, Intelligence and Legal views and coverage for event outcomes, difficulty rules, recovery and stale targets.
 
-## M09 — Organizations and membership (awaiting owner acceptance)
+## M09 — Organizations and membership
 
 - Added four fixed factions with separately accounted headquarters and treasuries, formal membership and departure, player-founded organizations, rank standing, permissions and district assignments.
 - Added organization transfers to the balanced ledger, founding requirements and reputation progress, an Organization app and schema 6→7 migration.
+
+## M10 — Rival AI and markets
+
+- Activated four persistent faction economies with funded treasuries, scheduled utility decisions, property purchases, business operations, working capital, finite supply and insolvency closure through validated engine commands.
+- Added seeded district demand and price indexes, deterministic integer demand allocation, public faction activity and estimated treasury displays, and schema 7→8 migration.
+- Fixed historical landlord validation after a lease ends and inventory accounting for faction businesses affected by events or closure. No new properties or minor factions are spawned.
 
 ## Unreleased — M00 foundation
 

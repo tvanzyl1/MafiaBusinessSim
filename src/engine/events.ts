@@ -14,6 +14,7 @@ import {
 } from "../content/events";
 import type { EventDefinition, EventEffect } from "../content/events";
 import { recordLedgerTransaction } from "./ledger";
+import { businessInventoryAccountId } from "./businesses";
 import { nextUint32 } from "./rng";
 import type {
   DomainError,
@@ -1024,7 +1025,10 @@ function loseStock(
     minute,
     cause: "event_resolution",
     postings: [
-      { accountId: "account.asset.business_inventory", deltaCents: -cost },
+      {
+        accountId: businessInventoryAccountId(b.ownerId, state.playerId),
+        deltaCents: -cost,
+      },
       { accountId: "account.expense.supply_loss", deltaCents: cost },
     ],
   });

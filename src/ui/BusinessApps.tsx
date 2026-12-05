@@ -5,6 +5,7 @@ import { PROPERTY_DEFINITIONS } from "../content/city";
 import type { SaveEnvelope } from "../persistence/save";
 import type { BusinessCommand } from "../engine";
 import type { WorkforceCommand } from "../engine";
+import { currentSupplyUnitPriceCents } from "../engine/marketPricing";
 import {
   BUSINESS_STORAGE_CAPACITY_UNITS,
   PARTIAL_DELIVERY_BPS,
@@ -34,9 +35,12 @@ export function Businesses({
   const [propertyId, setPropertyId] = useState("");
   const [definitionId, setDefinitionId] = useState(BUSINESS_DEFINITIONS[0]!.id);
   const [values, setValues] = useState<Record<string, string>>({});
-  const businesses = state.businessState.businesses;
+  const allBusinesses = state.businessState.businesses;
+  const businesses = allBusinesses.filter(
+    (business) => business.ownerId === state.playerId,
+  );
   const occupiedPropertyIds = new Set(
-    businesses
+    allBusinesses
       .filter((business) => business.status === "active")
       .map((business) => business.propertyId),
   );
@@ -72,7 +76,10 @@ export function Businesses({
   const activeCount = businesses.filter(
     (business) => business.status === "active",
   ).length;
-  const arrears = state.businessState.totalArrearsCents;
+  const arrears = businesses.reduce(
+    (sum, business) => sum + business.arrearsCents,
+    0,
+  );
   const cash = state.accounts["account.player.cash"]?.balanceCents ?? 0;
 
   return (
@@ -175,6 +182,10 @@ export function Businesses({
           const definition = BUSINESS_DEFINITIONS.find(
             (entry) => entry.id === business.definitionId,
           )!;
+          const supplyUnitPriceCents = currentSupplyUnitPriceCents(
+            state,
+            definition,
+          );
           const property = PROPERTY_DEFINITIONS.find(
             (entry) => entry.id === business.propertyId,
           )!;
@@ -286,8 +297,7 @@ export function Businesses({
                       disabled={
                         loading ||
                         businessCash <
-                          definition.supplyOrderUnits *
-                            definition.supplyUnitCostCents
+                          definition.supplyOrderUnits * supplyUnitPriceCents
                       }
                       onClick={() =>
                         onCommand({
@@ -299,8 +309,7 @@ export function Businesses({
                     >
                       Buy {definition.supplyOrderUnits} supply units ·{" "}
                       {money(
-                        definition.supplyOrderUnits *
-                          definition.supplyUnitCostCents,
+                        definition.supplyOrderUnits * supplyUnitPriceCents,
                       )}
                     </button>
                   </div>
@@ -507,6 +516,10 @@ function SupplyControls({
   const business = state.businessState.businesses.find(
     (b) => b.businessId === businessId,
   )!;
+  const definition = definitionForBusiness(business.definitionId);
+  const unitPriceCents = definition
+    ? currentSupplyUnitPriceCents(state, definition)
+    : 0;
   const driver = state.workforceState.employees.find(
     (e) =>
       e.status === "active" &&
@@ -529,7 +542,8 @@ function SupplyControls({
     <div className="panel">
       <h3>Supply logistics</h3>
       <p className="muted">
-        {business.inboundUnits} units reserved ·{" "}
+        {business.inboundUnits} units reserved · market price{" "}
+        {money(unitPriceCents)} per unit ·{" "}
         {state.workforceState.supplierStock[
           definitionForBusiness(business.definitionId)?.resourceId ?? ""
         ] ?? 0}{" "}

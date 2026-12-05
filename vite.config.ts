@@ -21,7 +21,7 @@ const versionManifest: Plugin = {
       source: JSON.stringify({
         appVersion: version,
         buildId,
-        schemaVersion: 7,
+        schemaVersion: 8,
       }),
     });
   },

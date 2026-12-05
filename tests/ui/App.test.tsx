@@ -88,6 +88,8 @@ describe("VICE-NET profiles and shell", () => {
     expect(
       screen.getByRole("heading", { name: "Join a major faction" }),
     ).toBeInTheDocument();
+    expect(screen.getAllByText(/Public activity estimate:/).length).toBe(4);
+    expect(screen.queryByText("$15,000.00")).not.toBeInTheDocument();
     await user.click(
       screen.getAllByRole("button", { name: "Join faction" })[0]!,
     );

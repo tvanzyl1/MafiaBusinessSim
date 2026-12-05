@@ -6,6 +6,7 @@ import {
   PROPERTY_TYPE_DEFINITIONS,
 } from "../content/city";
 import type { PropertyCommand } from "../engine";
+import { currentPropertyPriceCents } from "../engine/marketPricing";
 import type { SaveEnvelope } from "../persistence/save";
 
 type PropertyAction = PropertyCommand extends infer Command
@@ -221,6 +222,10 @@ export function Properties({
           );
           const isOwner = property.ownerId === state.playerId;
           const isAccessible = selectedDistrict.initiallyAccessible;
+          const purchasePriceCents = currentPropertyPriceCents(
+            state,
+            definition,
+          );
           const depositCents = definition.dailyRentCents * LEASE_DEPOSIT_DAYS;
           const ownerName = propertyOwnerName(
             definition.initialOwnerId,
@@ -255,7 +260,7 @@ export function Properties({
                 </div>
                 <div>
                   <dt>Purchase price</dt>
-                  <dd>{formatMoney(definition.purchasePriceCents)}</dd>
+                  <dd>{formatMoney(purchasePriceCents)}</dd>
                 </div>
                 <div>
                   <dt>Daily rent</dt>
@@ -310,9 +315,7 @@ export function Properties({
                     <button
                       type="button"
                       disabled={
-                        loading ||
-                        !isAccessible ||
-                        cash < definition.purchasePriceCents
+                        loading || !isAccessible || cash < purchasePriceCents
                       }
                       onClick={() =>
                         onCommand({
@@ -321,11 +324,11 @@ export function Properties({
                         })
                       }
                     >
-                      {cash < definition.purchasePriceCents
+                      {cash < purchasePriceCents
                         ? "Buy · need " +
-                          formatMoney(definition.purchasePriceCents - cash) +
+                          formatMoney(purchasePriceCents - cash) +
                           " more"
-                        : "Buy · " + formatMoney(definition.purchasePriceCents)}
+                        : "Buy · " + formatMoney(purchasePriceCents)}
                     </button>
                   )}
                   {property.forLease && (

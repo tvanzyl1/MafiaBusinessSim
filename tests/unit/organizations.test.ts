@@ -111,7 +111,7 @@ describe("M09 organizations, affiliation and permissions", () => {
       state.accounts[
         "account.organization.organization.moretti-family.treasury"
       ]!.balanceCents,
-    ).toBe(1_000);
+    ).toBe(1_501_000);
     expect(state.journal.at(-1)?.cause).toBe("organization_transfer");
     expect(
       state.organizationState.relationships.find(
@@ -197,6 +197,7 @@ describe("M09 organizations, affiliation and permissions", () => {
       basePropertyId: propertyBefore.propertyId,
       recruitContactId: "contact.eddie-mechanic",
     });
+    if (!found.ok) throw new Error(found.error.message);
     expect(found.ok).toBe(true);
     if (!found.ok) return;
     state = found.value;

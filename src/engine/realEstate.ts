@@ -7,6 +7,7 @@ import {
   PROPERTY_RESALE_BPS,
 } from "../content/city";
 import { recordLedgerTransaction } from "./ledger";
+import { currentPropertyPriceCents } from "./marketPricing";
 import { closeBusinessesForLeaseEnd } from "./businesses";
 import type {
   DomainError,
@@ -98,6 +99,21 @@ export function executePropertyCommand(
   if (command.type === "sellProperty") return sellProperty(state, command);
   if (command.type === "leaseProperty") return leaseProperty(state, command);
   return payPropertyArrears(state, command);
+}
+
+export function executeFactionPropertyPurchase(
+  state: GameState,
+  command: Extract<PropertyCommand, { type: "buyProperty" }>,
+  organizationId: string,
+): Result<GameState> {
+  if (!validRequestId(command.requestId))
+    return failure(
+      "INVALID_REQUEST_ID",
+      "Request ID must contain 1–120 characters.",
+    );
+  if (state.appliedRequestIds.includes(command.requestId))
+    return failure("DUPLICATE_REQUEST", "Request ID has already been applied.");
+  return buyProperty(state, command, organizationId);
 }
 
 export function settlePropertyRentTask(
@@ -268,6 +284,7 @@ export function settlePropertyRentTask(
 function buyProperty(
   state: GameState,
   command: Extract<PropertyCommand, { type: "buyProperty" }>,
+  buyerOrganizationId?: string,
 ): Result<GameState> {
   const definition = PROPERTY_DEFINITIONS.find(
     (entry) => entry.id === command.propertyId,
@@ -277,17 +294,37 @@ function buyProperty(
   );
   if (!definition || !property)
     return failure("INVALID_PROPERTY", "Property listing was not found.");
-  const access = districtAccessError(definition.districtId);
+  const organization = buyerOrganizationId
+    ? state.organizationState.organizations.find(
+        (entry) =>
+          entry.organizationId === buyerOrganizationId &&
+          entry.kind === "faction" &&
+          entry.status === "active",
+      )
+    : undefined;
+  const buyerId = organization?.organizationId ?? state.playerId;
+  const access = organization
+    ? undefined
+    : districtAccessError(definition.districtId);
   if (access) return failure("INVALID_PROPERTY", access);
-  if (!property.forSale || property.ownerId === state.playerId)
+  const assetAccountId =
+    organization?.propertyAssetAccountId ?? "account.asset.properties";
+  if (
+    (buyerOrganizationId && !organization) ||
+    !property.forSale ||
+    property.ownerId === buyerId
+  )
     return failure(
       "INVALID_PROPERTY",
       "This property is not available for purchase.",
     );
-  const cash = state.accounts["account.player.cash"];
+  const buyerCashAccountId =
+    organization?.treasuryAccountId ?? "account.player.cash";
+  const cash = state.accounts[buyerCashAccountId];
   if (!cash)
     return failure("INVALID_ACCOUNT", "Player cash account is missing.");
-  if (cash.balanceCents < definition.purchasePriceCents)
+  const priceCents = currentPropertyPriceCents(state, definition);
+  if (cash.balanceCents < priceCents)
     return failure(
       "INSUFFICIENT_FUNDS",
       "There is not enough available cash for this property.",
@@ -299,12 +336,12 @@ function buyProperty(
     cause: "property_purchase",
     postings: [
       {
-        accountId: "account.player.cash",
-        deltaCents: -definition.purchasePriceCents,
+        accountId: buyerCashAccountId,
+        deltaCents: -priceCents,
       },
       {
-        accountId: "account.asset.properties",
-        deltaCents: definition.purchasePriceCents,
+        accountId: assetAccountId,
+        deltaCents: priceCents,
       },
     ],
   });
@@ -319,18 +356,30 @@ function buyProperty(
           entry.propertyId === command.propertyId
             ? {
                 ...entry,
-                ownerId: state.playerId,
+                ownerId: buyerId,
                 forSale: false,
                 forLease: false,
-                bookValueCents: definition.purchasePriceCents,
+                bookValueCents: priceCents,
               }
             : entry,
         ),
         leases: posted.value.realEstate.leases.map((entry) =>
           entry.propertyId === command.propertyId && entry.status === "active"
-            ? { ...entry, landlordId: state.playerId }
+            ? { ...entry, landlordId: buyerId }
             : entry,
         ),
+      },
+      rivalEconomyState: {
+        ...posted.value.rivalEconomyState,
+        districtAssetPriceBps: {
+          ...posted.value.rivalEconomyState.districtAssetPriceBps,
+          [definition.districtId]: Math.min(
+            15_000,
+            (posted.value.rivalEconomyState.districtAssetPriceBps[
+              definition.districtId
+            ] ?? 10_000) + 100,
+          ),
+        },
       },
     },
   };

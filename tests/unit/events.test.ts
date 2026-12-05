@@ -150,9 +150,6 @@ describe("M08 events, police pressure and offline decisions", () => {
 
   it("ends a temporary business closure while the city clock keeps advancing", () => {
     let state = initial();
-    const start = advance(state, 540);
-    if (!start.ok) throw new Error(start.error.message);
-    state = start.value;
     const applyBusinessCommand = (
       command: Record<string, unknown>,
       requestId: string,
@@ -190,6 +187,9 @@ describe("M08 events, police pressure and offline decisions", () => {
       "closure:establish-two",
     );
     const unaffected = state.businessState.businesses[1]!;
+    const start = advance(state, 540);
+    if (!start.ok) throw new Error(start.error.message);
+    state = start.value;
     applyBusinessCommand(
       {
         type: "fundBusiness",

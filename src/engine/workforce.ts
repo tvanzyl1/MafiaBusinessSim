@@ -17,7 +17,14 @@ import {
 } from "../content/workforce";
 import { recordLedgerTransaction } from "./ledger";
 import { nextUint32 } from "./rng";
-import { businessCashAccountId } from "./businesses";
+import {
+  businessCashAccountId,
+  businessInventoryAccountId,
+} from "./businesses";
+import {
+  currentSupplyUnitPriceCents,
+  supplierPriceIndexBps,
+} from "./marketPricing";
 import type {
   DomainError,
   EmployeeInstance,
@@ -251,7 +258,12 @@ export function settleSupplyRunTask(
       cause: "supply_run_loss",
       postings: [
         {
-          accountId: "account.asset.business_inventory",
+          accountId: businessInventoryAccountId(
+            state.businessState.businesses.find(
+              (business) => business.businessId === operation.businessId,
+            )?.ownerId ?? state.playerId,
+            state.playerId,
+          ),
           deltaCents: -lostCost,
         },
         { accountId: "account.expense.supply_loss", deltaCents: lostCost },
@@ -597,7 +609,8 @@ function startRun(
   const def = BUSINESS_DEFINITIONS.find((x) => x.id === b.definitionId);
   if (!def || !Number.isSafeInteger(c.units) || c.units < 1 || c.units > 240)
     return failure("INVALID_INVENTORY", "Supply quantity is invalid.");
-  const reservedCost = c.units * def.supplyUnitCostCents;
+  const unitCostCents = currentSupplyUnitPriceCents(state, def);
+  const reservedCost = c.units * unitCostCents;
   const fee =
     c.method === "own" ? OWN_DELIVERY_FEE_CENTS : EXTERNAL_DELIVERY_FEE_CENTS;
   const supplier = state.workforceState.supplierStock[def.resourceId] ?? 0;
@@ -662,6 +675,10 @@ function startRun(
       break;
     }
   }
+  const supplierStock = {
+    ...state.workforceState.supplierStock,
+    [def.resourceId]: supplier - c.units,
+  };
   const tx = recordLedgerTransaction(state, {
     requestId: c.requestId,
     minute: state.clockMinute,
@@ -669,7 +686,7 @@ function startRun(
     postings: [
       { accountId: cash.id, deltaCents: -(reservedCost + fee) },
       {
-        accountId: "account.asset.business_inventory",
+        accountId: businessInventoryAccountId(b.ownerId, state.playerId),
         deltaCents: reservedCost,
       },
       { accountId: "account.expense.external_delivery", deltaCents: fee },
@@ -682,7 +699,7 @@ function startRun(
     businessId: b.businessId,
     resourceId: def.resourceId,
     units: c.units,
-    unitCostCents: def.supplyUnitCostCents,
+    unitCostCents,
     reservedCostCents: reservedCost,
     deliveryFeeCents: fee,
     method: c.method,
@@ -705,10 +722,7 @@ function startRun(
       workforceState: {
         ...tx.value.workforceState,
         nextOperationNumber: state.workforceState.nextOperationNumber + 1,
-        supplierStock: {
-          ...state.workforceState.supplierStock,
-          [def.resourceId]: supplier - c.units,
-        },
+        supplierStock,
         operations: [...state.workforceState.operations, op],
         employees: tx.value.workforceState.employees.map((e) =>
           e.employeeId === driver?.employeeId
@@ -735,6 +749,15 @@ function startRun(
               }
             : x,
         ),
+      },
+      rivalEconomyState: {
+        ...tx.value.rivalEconomyState,
+        supplierPriceBps: {
+          ...tx.value.rivalEconomyState.supplierPriceBps,
+          [def.resourceId]: supplierPriceIndexBps(
+            supplierStock[def.resourceId] ?? 0,
+          ),
+        },
       },
       scheduledTasks: [
         ...tx.value.scheduledTasks,
@@ -769,25 +792,25 @@ function cancelRun(
     cause: "supply_run_cancel",
     postings: [
       {
-        accountId: "account.asset.business_inventory",
+        accountId: businessInventoryAccountId(b.ownerId, state.playerId),
         deltaCents: -o.reservedCostCents,
       },
       { accountId: cashId, deltaCents: o.reservedCostCents },
     ],
   });
   if (!tx.ok) return tx;
+  const supplierStock = {
+    ...tx.value.workforceState.supplierStock,
+    [o.resourceId]:
+      (tx.value.workforceState.supplierStock[o.resourceId] ?? 0) + o.units,
+  };
   return {
     ok: true,
     value: {
       ...tx.value,
       workforceState: {
         ...tx.value.workforceState,
-        supplierStock: {
-          ...tx.value.workforceState.supplierStock,
-          [o.resourceId]:
-            (tx.value.workforceState.supplierStock[o.resourceId] ?? 0) +
-            o.units,
-        },
+        supplierStock,
         operations: tx.value.workforceState.operations.map((x) =>
           x.operationId === o.operationId
             ? {
@@ -820,6 +843,15 @@ function cancelRun(
               }
             : x,
         ),
+      },
+      rivalEconomyState: {
+        ...tx.value.rivalEconomyState,
+        supplierPriceBps: {
+          ...tx.value.rivalEconomyState.supplierPriceBps,
+          [o.resourceId]: supplierPriceIndexBps(
+            supplierStock[o.resourceId] ?? 0,
+          ),
+        },
       },
       scheduledTasks: tx.value.scheduledTasks.filter(
         (t) =>
@@ -914,7 +946,9 @@ export function validateWorkforceState(state: GameState): boolean {
       !Number.isSafeInteger(o.units) ||
       o.units < 1 ||
       o.units > 240 ||
-      o.unitCostCents !== definition.supplyUnitCostCents ||
+      !Number.isSafeInteger(o.unitCostCents) ||
+      o.unitCostCents < definition.supplyUnitCostCents ||
+      o.unitCostCents > definition.supplyUnitCostCents * 2 ||
       !Number.isSafeInteger(o.reservedCostCents) ||
       o.reservedCostCents !== o.units * o.unitCostCents ||
       !Number.isSafeInteger(o.startedMinute) ||

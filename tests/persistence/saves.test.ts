@@ -90,6 +90,40 @@ function envelope(
   });
 }
 
+function preM10State(
+  state: SaveEnvelope["gameState"],
+): Record<string, unknown> {
+  const legacy = JSON.parse(JSON.stringify(state)) as Record<string, unknown>;
+  const journal = legacy.journal as Array<{
+    cause?: string;
+    postings: Array<{ accountId: string; deltaCents: number }>;
+  }>;
+  for (const transaction of journal.filter(
+    (entry) => entry.cause === "rival_capitalization",
+  )) {
+    for (const posting of transaction.postings) {
+      const account = (
+        legacy.accounts as Record<string, { balanceCents: number }>
+      )[posting.accountId];
+      if (account) account.balanceCents -= posting.deltaCents;
+    }
+  }
+  legacy.journal = journal.filter(
+    (entry) => entry.cause !== "rival_capitalization",
+  );
+  legacy.appliedRequestIds = (legacy.appliedRequestIds as string[]).filter(
+    (requestId) => requestId !== "system.rival-capitalization",
+  );
+  return legacy;
+}
+
+function preM10Envelope(source: SaveEnvelope): Record<string, unknown> {
+  return {
+    ...JSON.parse(JSON.stringify(source)),
+    gameState: preM10State(source.gameState),
+  };
+}
+
 describe("local save envelope and profile storage", () => {
   it("round-trips a versioned envelope as safe data", () => {
     const source = envelope();
@@ -100,10 +134,7 @@ describe("local save envelope and profile storage", () => {
 
   it("migrates a v0 internal fixture and rejects future or malformed data", () => {
     const source = envelope();
-    const legacyState = JSON.parse(JSON.stringify(source.gameState)) as Record<
-      string,
-      unknown
-    >;
+    const legacyState = preM10State(source.gameState);
     legacyState.stateVersion = 1;
     delete legacyState.personal;
     delete legacyState.realEstate;
@@ -132,7 +163,7 @@ describe("local save envelope and profile storage", () => {
     expect(migrated).toMatchObject({
       ok: true,
       migrated: true,
-      value: { schemaVersion: 7, contentVersion: "7", buildId: "pre-m00" },
+      value: { schemaVersion: 8, contentVersion: "8", buildId: "pre-m00" },
     });
     expect(
       decodeSave(JSON.stringify({ ...source, schemaVersion: 99 })),
@@ -151,10 +182,7 @@ describe("local save envelope and profile storage", () => {
 
   it("migrates an M03 v1 save through personal systems and city content without changing cash", () => {
     const source = envelope("legacy-profile", 3);
-    const oldState = JSON.parse(JSON.stringify(source.gameState)) as Record<
-      string,
-      unknown
-    >;
+    const oldState = preM10State(source.gameState);
     oldState.stateVersion = 1;
     delete oldState.personal;
     delete oldState.realEstate;
@@ -179,7 +207,7 @@ describe("local save envelope and profile storage", () => {
     const migrated = decodeSave(JSON.stringify(legacy));
     expect(migrated).toMatchObject({ ok: true, migrated: true });
     if (!migrated.ok) return;
-    expect(migrated.value.schemaVersion).toBe(7);
+    expect(migrated.value.schemaVersion).toBe(8);
     expect(
       migrated.value.gameState.accounts["account.player.cash"]?.balanceCents,
     ).toBe(source.gameState.accounts["account.player.cash"]?.balanceCents);
@@ -187,21 +215,18 @@ describe("local save envelope and profile storage", () => {
     expect(
       migrated.value.gameState.personal.contacts.map((contact) => contact.id),
     ).toEqual(["contact.eddie-mechanic"]);
-    expect(migrated.value.gameState.stateVersion).toBe(7);
+    expect(migrated.value.gameState.stateVersion).toBe(8);
     expect(
       migrated.value.gameState.organizationState.organizations,
     ).toHaveLength(4);
     expect(migrated.value.gameState.personal.streetReputation).toBe(0);
     expect(migrated.value.gameState.realEstate.properties).toHaveLength(24);
-    expect(migrated.value.gameState.scheduledTasks).toHaveLength(6);
+    expect(migrated.value.gameState.scheduledTasks).toHaveLength(7);
   });
 
   it("migrates an M04 schema 2 save and preserves cash and personal progress", () => {
     const source = envelope("m04-profile", 4);
-    const oldState = JSON.parse(JSON.stringify(source.gameState)) as Record<
-      string,
-      unknown
-    >;
+    const oldState = preM10State(source.gameState);
     oldState.stateVersion = 2;
     delete oldState.realEstate;
     oldState.scheduledTasks = (
@@ -226,7 +251,7 @@ describe("local save envelope and profile storage", () => {
     const migrated = decodeSave(JSON.stringify(legacy));
     expect(migrated).toMatchObject({ ok: true, migrated: true });
     if (!migrated.ok) return;
-    expect(migrated.value.schemaVersion).toBe(7);
+    expect(migrated.value.schemaVersion).toBe(8);
     expect(migrated.value.gameState.personal.playerName).toBe("Test Profile");
     expect(
       migrated.value.gameState.accounts["account.player.cash"]?.balanceCents,
@@ -235,10 +260,7 @@ describe("local save envelope and profile storage", () => {
 
   it("migrates an M05 schema 3 save through M06-M08 into M09", () => {
     const source = envelope("m05-profile", 4);
-    const oldState = JSON.parse(JSON.stringify(source.gameState)) as Record<
-      string,
-      unknown
-    >;
+    const oldState = preM10State(source.gameState);
     oldState.stateVersion = 3;
     delete oldState.businessState;
     oldState.scheduledTasks = (
@@ -265,8 +287,8 @@ describe("local save envelope and profile storage", () => {
     const migrated = decodeSave(JSON.stringify(legacy));
     expect(migrated).toMatchObject({ ok: true, migrated: true });
     if (!migrated.ok) return;
-    expect(migrated.value.schemaVersion).toBe(7);
-    expect(migrated.value.gameState.stateVersion).toBe(7);
+    expect(migrated.value.schemaVersion).toBe(8);
+    expect(migrated.value.gameState.stateVersion).toBe(8);
     expect(migrated.value.gameState.businessState.businesses).toEqual([]);
     expect(
       migrated.value.gameState.accounts["account.player.cash"]?.balanceCents,
@@ -275,7 +297,7 @@ describe("local save envelope and profile storage", () => {
 
   it("migrates an M06 schema 4 save through M07-M08 without changing cash", () => {
     const source = envelope("m06-profile", 123);
-    const old = JSON.parse(JSON.stringify(source)) as Record<string, unknown>;
+    const old = preM10Envelope(source);
     old.schemaVersion = 4;
     old.contentVersion = "4";
     const game = old.gameState as Record<string, unknown>;
@@ -293,8 +315,8 @@ describe("local save envelope and profile storage", () => {
     const migrated = decodeSave(JSON.stringify(old));
     expect(migrated).toMatchObject({ ok: true, migrated: true });
     if (!migrated.ok) return;
-    expect(migrated.value.schemaVersion).toBe(7);
-    expect(migrated.value.gameState.stateVersion).toBe(7);
+    expect(migrated.value.schemaVersion).toBe(8);
+    expect(migrated.value.gameState.stateVersion).toBe(8);
     expect(migrated.value.gameState.workforceState.employees).toEqual([]);
     expect(
       migrated.value.gameState.accounts["account.player.cash"]?.balanceCents,
@@ -303,7 +325,7 @@ describe("local save envelope and profile storage", () => {
 
   it("migrates an M07 schema 5 save and installs event, heat and organization state", () => {
     const source = envelope("m07-profile", 777);
-    const old = JSON.parse(JSON.stringify(source)) as Record<string, unknown>;
+    const old = preM10Envelope(source);
     old.schemaVersion = 5;
     old.contentVersion = "5";
     const game = old.gameState as Record<string, unknown>;
@@ -326,8 +348,8 @@ describe("local save envelope and profile storage", () => {
     const migrated = decodeSave(JSON.stringify(old));
     expect(migrated).toMatchObject({ ok: true, migrated: true });
     if (!migrated.ok) return;
-    expect(migrated.value.schemaVersion).toBe(7);
-    expect(migrated.value.gameState.stateVersion).toBe(7);
+    expect(migrated.value.schemaVersion).toBe(8);
+    expect(migrated.value.gameState.stateVersion).toBe(8);
     expect(migrated.value.gameState.eventSystem.events).toEqual([]);
     expect(
       migrated.value.gameState.scheduledTasks.filter(
@@ -346,7 +368,7 @@ describe("local save envelope and profile storage", () => {
 
   it("migrates an M08 schema 6 save without changing cash or event state", () => {
     const source = envelope("m08-profile", 812);
-    const old = JSON.parse(JSON.stringify(source)) as Record<string, unknown>;
+    const old = preM10Envelope(source);
     old.schemaVersion = 6;
     old.contentVersion = "6";
     const game = old.gameState as Record<string, unknown>;
@@ -360,8 +382,8 @@ describe("local save envelope and profile storage", () => {
     const migrated = decodeSave(JSON.stringify(old));
     expect(migrated).toMatchObject({ ok: true, migrated: true });
     if (!migrated.ok) return;
-    expect(migrated.value.schemaVersion).toBe(7);
-    expect(migrated.value.gameState.stateVersion).toBe(7);
+    expect(migrated.value.schemaVersion).toBe(8);
+    expect(migrated.value.gameState.stateVersion).toBe(8);
     expect(
       migrated.value.gameState.organizationState.organizations,
     ).toHaveLength(4);
@@ -371,6 +393,60 @@ describe("local save envelope and profile storage", () => {
     expect(
       migrated.value.gameState.accounts["account.player.cash"]?.balanceCents,
     ).toBe(source.gameState.accounts["account.player.cash"]?.balanceCents);
+  });
+
+  it("migrates an M09 schema 7 save into the rival economy without changing progress", () => {
+    const source = envelope("m09-profile", 991);
+    const old = preM10Envelope(source);
+    old.schemaVersion = 7;
+    old.contentVersion = "7";
+    const game = old.gameState as Record<string, unknown>;
+    game.stateVersion = 7;
+    delete game.rivalEconomyState;
+    game.scheduledTasks = (
+      game.scheduledTasks as Array<{ kind: string }>
+    ).filter((task) => task.kind !== "rival_decision");
+    const accounts = game.accounts as Record<string, unknown>;
+    delete accounts["account.external.rival_capital"];
+    for (const id of Object.keys(accounts)) {
+      if (
+        id.startsWith("account.organization.") &&
+        (id.endsWith(".business_arrears") ||
+          id.endsWith(".business_equipment") ||
+          id.endsWith(".business_inventory"))
+      )
+        delete accounts[id];
+    }
+    for (const id of Object.keys(accounts)) {
+      if (id.startsWith("account.organization.") && id.endsWith(".treasury")) {
+        const account = accounts[id] as { balanceCents: number };
+        account.balanceCents = 0;
+      }
+    }
+    game.journal = (
+      game.journal as Array<{ cause?: string; requestId?: string }>
+    ).filter((transaction) => transaction.cause !== "rival_capitalization");
+    game.appliedRequestIds = (game.appliedRequestIds as string[]).filter(
+      (requestId) => requestId !== "system.rival-capitalization",
+    );
+
+    const migrated = decodeSave(JSON.stringify(old));
+    expect(migrated).toMatchObject({ ok: true, migrated: true });
+    if (!migrated.ok) return;
+    expect(migrated.value.schemaVersion).toBe(8);
+    expect(migrated.value.gameState.stateVersion).toBe(8);
+    expect(migrated.value.gameState.clockMinute).toBe(
+      source.gameState.clockMinute,
+    );
+    expect(
+      migrated.value.gameState.accounts["account.player.cash"]?.balanceCents,
+    ).toBe(source.gameState.accounts["account.player.cash"]?.balanceCents);
+    expect(migrated.value.gameState.rivalEconomyState.factions).toHaveLength(4);
+    expect(
+      migrated.value.gameState.scheduledTasks.filter(
+        (task) => task.kind === "rival_decision",
+      ),
+    ).toHaveLength(1);
   });
 
   it("commits new slots, verifies writes, checks revisions and retains backups", async () => {

@@ -20,6 +20,7 @@ import {
   settleHeatRecoveryTask,
   settlePoliceClosureTask,
 } from "./events";
+import { settleRivalDecisionTask } from "./rivals";
 
 type MutationResult = Result<GameState>;
 
@@ -147,8 +148,9 @@ export function advanceTime(
           compareIds(a.id, b.id),
       )[0];
     if (!task) break;
+    draft = { ...draft, clockMinute: task.dueMinute };
     settledCount += 1;
-    if (settledCount > 10_000)
+    if (settledCount > 100_000)
       return fail(
         state,
         "INVALID_TIME",
@@ -236,9 +238,11 @@ export function advanceTime(
                           task.eventId,
                           task.dueMinute,
                         )
-                      : task.kind === "heat_recovery"
-                        ? settleHeatRecoveryTask(draft, task)
-                        : settlePoliceClosureTask(draft, task);
+                      : task.kind === "rival_decision"
+                        ? settleRivalDecisionTask(draft, task)
+                        : task.kind === "heat_recovery"
+                          ? settleHeatRecoveryTask(draft, task)
+                          : settlePoliceClosureTask(draft, task);
     if (!processed.ok)
       return fail(state, processed.error.code, processed.error.message);
     draft = processed.value;

@@ -141,9 +141,9 @@ describe("M06 business lifecycle and trade", () => {
     const traded = advance(state, 600);
     expect(traded.ok).toBe(true);
     if (!traded.ok) return;
-    const sales = traded.value.businessState.businesses.map(
-      (business) => business.customersServed,
-    );
+    const sales = traded.value.businessState.businesses
+      .filter((business) => business.ownerId === state.playerId)
+      .map((business) => business.customersServed);
     expect(sales).toEqual([4, 3]);
     expect(sales.reduce((total, customers) => total + customers, 0)).toBe(7);
     expect(validateState(traded.value).ok).toBe(true);
@@ -162,6 +162,7 @@ describe("M06 business lifecycle and trade", () => {
       businessId,
       requestId: "test:sell",
     });
+    if (!sold.ok) throw new Error(sold.error.message);
     expect(sold.ok).toBe(true);
     if (!sold.ok) return;
     expect(sold.value.businessState.businesses[0]!.status).toBe("sold");
@@ -172,7 +173,10 @@ describe("M06 business lifecycle and trade", () => {
       sold.value.accounts["account.asset.business_inventory"]!.balanceCents,
     ).toBe(0);
     expect(
-      sold.value.scheduledTasks.some((task) => task.kind === "business_hour"),
+      sold.value.scheduledTasks.some(
+        (task) =>
+          task.kind === "business_hour" && task.businessId === businessId,
+      ),
     ).toBe(false);
     expect(sold.value.journal.at(-1)?.cause).toBe("business_sale");
     expect(validateState(sold.value).ok).toBe(true);
@@ -217,6 +221,7 @@ describe("M06 business lifecycle and trade", () => {
   it("auto-closes a business when its leased unit expires", () => {
     const { state: prepared, businessId } = leasedStall();
     const expired = advance(prepared, 14 * 1_440);
+    if (!expired.ok) throw new Error(expired.error.message);
     expect(expired.ok).toBe(true);
     if (!expired.ok) return;
     expect(

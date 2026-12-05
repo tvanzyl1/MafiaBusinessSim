@@ -1,17 +1,21 @@
 # Development status
 
-Status: M09 implementation complete; awaiting owner acceptance.
-Active milestone: M09. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M07, M08.
+Status: M10 implementation complete; awaiting owner acceptance.
+Active milestone: M10. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M07, M08, M09.
 
-| Item                                   | Status                                                                                                       |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Game concept and confirmed decisions   | Documented                                                                                                   |
-| Provisional tuning and design defaults | Documented; not playtested                                                                                   |
-| Repository/tooling                     | Implemented: Node 24 pin, npm lockfile, strict TypeScript, React/Vite/Zustand, lint/format and test scripts  |
-| Simulation and UI                      | M01 deterministic engine; M04 personal economy; M05 city/property market; M06 businesses; M07 crew/logistics; M08 events and police pressure |
-| Saves/migrations                       | M02 local versioned slots; M04 schema 1→2 through M08 schema 5→6 and M09 schema 6→7                                                 |
-| CI and deployment                      | CI validation and manual Pages artifact workflow configured; no deployment                                   |
-| Automated tests                        | M09 npm run validate passed: 67 unit/UI, 20 integration, 1 simulation and 11 E2E tests                                     |
+| Item                                   | Status                                                                                                                                                                                                       |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Game concept and confirmed decisions   | Documented                                                                                                                                                                                                   |
+| Provisional tuning and design defaults | Documented; not playtested                                                                                                                                                                                   |
+| Repository/tooling                     | Implemented: Node 24 pin, npm lockfile, strict TypeScript, React/Vite/Zustand, lint/format and test scripts                                                                                                  |
+| Simulation and UI                      | M01 deterministic engine; M04 personal economy; M05 city/property market; M06 businesses; M07 crew/logistics; M08 events and police pressure; M09 organizations; M10 rival economies and competitive markets |
+| Saves/migrations                       | M02 local versioned slots; schema 1→2 through M08 schema 5→6, M09 schema 6→7 and M10 schema 7→8                                                                                                              |
+| CI and deployment                      | CI validation; manual Pages workflow deploys validated `dist` through the `github-pages` environment                                                                                                           |
+| Automated tests                        | M10 `npm run validate` passed: 76 unit/UI, 21 integration, 1 simulation and 11 E2E tests                                                                                                                     |
+
+## GitHub Pages deployment maintenance — 2026-12-05
+
+Updated the manual Pages workflow to deploy the validated `dist` artifact through the `github-pages` environment. The repository Pages source must be set to **GitHub Actions**; serving the repository root loads Vite's development HTML and requests `/src/main.tsx`. Upgraded the Pages artifact/deploy actions to Node 24-compatible releases and strengthened the deployment artifact check. `npm run validate` passed after these changes: 76 unit/UI, 21 integration, 1 simulation and 11 E2E tests, plus production build and deployment artifact check. The workflow was not dispatched, so the public URL has not been reverified.
 
 ## M00 handoff — 2026-12-04
 
@@ -217,7 +221,28 @@ Actual checks:
 - git diff --check — exit 0; Git reported its LF-to-CRLF working-copy warnings. Coverage was not measured.
 - No manual desktop browser or physical mobile-device smoke was performed. Playwright ran headlessly; the UI test suite exercises Organization navigation and join/leave flows. Responsive behavior beyond automated checks remains unverified.
 
-No known failing automated checks remain. Rival AI and advanced succession were not implemented. M09 is not yet accepted; stop here for owner review. Next milestone: M10, only after explicit M09 acceptance.
+No known failing automated checks remain. Rival AI and advanced succession were not implemented.
+
+## M09 acceptance — 2026-12-05
+
+Owner accepted M09 and authorized progression to M10.
+
+## M10 implementation handoff — 2026-12-05
+
+M10 implementation is complete and awaiting owner acceptance. Four fixed factions now have separately accounted $15,000 starting treasuries and scheduled seeded utility decisions every six game hours. Rival decisions buy eligible property, establish and fund at most one active business per faction, restock from finite supplier inventory, hold reserves, or close an insolvent business. The same validated property/business operations and balanced ledger are used as for player actions. Rival businesses compete for deterministic integer district demand. Scarcity and owned parcels affect bounded supplier/property prices; district demand drifts by seeded daily increments. Public faction activity and coarse treasury estimates are exposed without exact rival cash. No parcels or factions are spawned.
+
+Added M10 schema 7→8 migration, rival market and runtime modules, faction-owned business accounting, scheduled virtual-clock context, and M10 documentation/traceability. Existing business and lease validators now preserve ended lease history after a parcel changes hands. Event supply-loss accounting posts to the actual business owner's inventory account, including faction businesses. Business arrears shown in the player app are player-owned arrears only. P28 records the provisional M10 starting capital, reserve, decision, supplier, demand and price defaults; none are confirmed balance decisions.
+
+Actual checks:
+
+- `npm run validate` — exit 0: lint, format, typecheck; 76 unit/UI tests; 21 integration/persistence tests; 1 seeded simulation test; production build; deployment artifact check; all 11 Playwright E2E tests.
+- The M10 tests check balanced rival opening capital, no-player city changes, stable integer allocation and capacity redistribution, competing faction purchase atomicity, faction access to player-locked districts, bounded scarcity pricing, same-seed replay/different-seed variation, 365 days with no player commands, insolvency closure and faction asset/arrears accounting, and schema 7→8 migration preserving player progress.
+- Headless Playwright includes the existing desktop/phone viewport checks and unaffiliated Organization UI coverage for public activity estimates without exact rival treasury display. No manual desktop browser interaction or physical iOS/Android device smoke was performed.
+- The 365-day simulation and validation run used seeded virtual time. No live saves or production data were used. `git diff --check` — exit 0; Git emitted only its LF-to-CRLF working-copy warnings.
+
+Limitations: rival starting funds and market tuning are provisional and not playtested. Competition uses the existing fixed parcel and business catalogue; city growth, minor-faction spawning, management automation and advanced influence remain out of scope. UI behavior was verified headlessly, not manually on physical devices. No known failing automated checks remain.
+
+Stop for owner acceptance. If accepted, the next milestone is M11; do not begin it before approval.
 
 ## Update after each milestone
 

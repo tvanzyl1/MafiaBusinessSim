@@ -168,12 +168,12 @@ describe("M01 deterministic engine", () => {
       )
       .map((task) => task.id);
     expect(
-      result.value.journal.slice(2).map((transaction) => transaction.minute),
+      result.value.journal.slice(3).map((transaction) => transaction.minute),
     ).toEqual([5, 10, 10]);
     expect(
-      result.value.journal.slice(2).map((transaction) => transaction.requestId),
+      result.value.journal.slice(3).map((transaction) => transaction.requestId),
     ).toEqual(expectedRequestIds);
-    expect(result.value.scheduledTasks).toHaveLength(6);
+    expect(result.value.scheduledTasks).toHaveLength(7);
     expect(
       result.value.scheduledTasks.every((task) => task.dueMinute > 10),
     ).toBe(true);

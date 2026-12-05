@@ -15,10 +15,11 @@ import { validateWorkforceState } from "./workforce";
 import { validateEventSystem } from "./events";
 import { validateOrganizationState } from "./organizations";
 import { ORGANIZATION_DEFINITIONS } from "../content/organizations";
+import { validateRivalEconomyState } from "./rivals";
 
 export function validateState(state: GameState): Result<true> {
   if (
-    state.stateVersion !== 7 ||
+    state.stateVersion !== 8 ||
     !Number.isSafeInteger(state.revision) ||
     state.revision < 0 ||
     !Number.isSafeInteger(state.clockMinute) ||
@@ -92,6 +93,11 @@ export function validateState(state: GameState): Result<true> {
     return invalid(
       "INVALID_OPERATION",
       "Organization membership, permissions or account state is invalid.",
+    );
+  if (!validateRivalEconomyState(state))
+    return invalid(
+      "INVALID_OPERATION",
+      "Rival plans, market indexes or scheduled decisions are invalid.",
     );
 
   const transactionIds = new Set<string>();
@@ -203,7 +209,9 @@ export function validateState(state: GameState): Result<true> {
             operation.operationId === task.operationId &&
             operation.status === "active" &&
             operation.dueMinute === task.dueMinute,
-        ))
+        )) ||
+      (task.kind === "rival_decision" &&
+        task.dueMinute !== state.rivalEconomyState.nextDecisionMinute)
     )
       return invalid("INVALID_TASK", `Scheduled task ${task.id} is invalid.`);
     taskIds.add(task.id);
@@ -309,7 +317,7 @@ function validateRealEstateState(state: GameState): boolean {
       !lease.leaseId.trim() ||
       !definition ||
       !property ||
-      lease.landlordId !== property.ownerId ||
+      (lease.status === "active" && lease.landlordId !== property.ownerId) ||
       !lease.tenantId.trim() ||
       lease.tenantId === lease.landlordId ||
       !lease.tenantName.trim() ||

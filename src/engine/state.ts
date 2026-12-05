@@ -7,6 +7,10 @@ import {
   initializeFactionProperties,
   initializeOrganizationState,
 } from "./organizations";
+import {
+  createInitialRivalEconomyState,
+  initializeRivalEconomy,
+} from "./rivals";
 import type { GameDifficulty, GameState, Result } from "./types";
 
 export function createInitialState(options: {
@@ -168,7 +172,7 @@ export function createInitialState(options: {
   const organizationRuntime = initializeOrganizationState();
 
   const initial: GameState = {
-    stateVersion: 7,
+    stateVersion: 8,
     revision: 0,
     clockMinute: 0,
     playerId,
@@ -206,6 +210,10 @@ export function createInitialState(options: {
     workforceState: initializeWorkforceState(),
     eventSystem: eventRuntime.eventSystem,
     organizationState: organizationRuntime.organizationState,
+    rivalEconomyState: createInitialRivalEconomyState(),
   };
-  return initializeFactionProperties(initial);
+  const withFactionProperties = initializeFactionProperties(initial);
+  return withFactionProperties.ok
+    ? initializeRivalEconomy(withFactionProperties.value)
+    : withFactionProperties;
 }

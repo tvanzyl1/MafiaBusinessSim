@@ -1,6 +1,6 @@
 # M10 — Living rival economy and competition
 
-Status: not started. Prerequisite: M09 accepted by owner.
+Status: implementation complete; awaiting owner acceptance. Prerequisite: M09 accepted by owner on 2026-12-05.
 
 ## Read first
 

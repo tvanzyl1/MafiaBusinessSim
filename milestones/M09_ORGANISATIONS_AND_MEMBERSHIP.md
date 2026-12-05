@@ -1,6 +1,6 @@
 # M09 — Affiliation, founding and authority
 
-Status: implementation complete; awaiting owner acceptance. Prerequisite: M08 accepted by owner on 2026-12-05.
+Status: accepted by owner on 2026-12-05. Prerequisite: M08 accepted by owner on 2026-12-05.
 
 ## Read first
 
