@@ -5,6 +5,7 @@ import { LocalStoragePort } from "../persistence/storage";
 import type { SaveEnvelope } from "../persistence/save";
 import { useAppStore } from "../store/appStore";
 import { FALLBACK_OFFER_ID } from "../engine/personal";
+import { getCampaignDashboardData } from "../engine";
 import type {
   BusinessCommand,
   Command,
@@ -21,6 +22,7 @@ import { Businesses } from "./BusinessApps";
 import { EventInbox, Intelligence, Legal } from "./EventApps";
 import { OrganizationApp } from "./OrganizationApp";
 import { ManagementApp, type ManagementAction } from "./ManagementApp";
+import { CampaignApp, RankingsApp } from "./CampaignApp";
 import { EMPLOYEE_DEFINITIONS } from "../content/workforce";
 import {
   EXPENSE_MULTIPLIER_BPS,
@@ -99,7 +101,8 @@ const apps = [
   { id: "intelligence", label: "Intelligence", icon: "⌕", available: true },
   { id: "legal", label: "Legal", icon: "§", available: true },
   { id: "organization", label: "Organization", icon: "♜", available: true },
-  { id: "rankings", label: "Rankings", icon: "≡" },
+  { id: "campaign", label: "Campaign", icon: "✦", available: true },
+  { id: "rankings", label: "Rankings", icon: "≡", available: true },
   { id: "financials", label: "Financials", icon: "¢" },
   { id: "archives", label: "Archives", icon: "▧" },
   { id: "settings", label: "Settings", icon: "⚙", available: true },
@@ -585,7 +588,10 @@ export function App() {
             </div>
           )}
           {route === "dashboard" ? (
-            <Dashboard envelope={activeProfile} />
+            <Dashboard
+              envelope={activeProfile}
+              onOpenCampaign={() => setRoute("campaign")}
+            />
           ) : route === "city-map" ? (
             <CityMap
               envelope={activeProfile}
@@ -657,6 +663,10 @@ export function App() {
               loading={loading || readOnly}
               onCommand={issueOrganization}
             />
+          ) : route === "campaign" ? (
+            <CampaignApp envelope={activeProfile} />
+          ) : route === "rankings" ? (
+            <RankingsApp envelope={activeProfile} />
           ) : route === "banking" ? (
             <Banking
               envelope={activeProfile}
@@ -770,7 +780,13 @@ export function App() {
   );
 }
 
-function Dashboard({ envelope }: { envelope: SaveEnvelope }) {
+function Dashboard({
+  envelope,
+  onOpenCampaign,
+}: {
+  envelope: SaveEnvelope;
+  onOpenCampaign: () => void;
+}) {
   const clockMinute = envelope.gameState.clockMinute;
   const wallMinute = (clockMinute + 480) % 1_440;
   const hour = Math.floor(wallMinute / 60)
@@ -798,6 +814,10 @@ function Dashboard({ envelope }: { envelope: SaveEnvelope }) {
     : null;
   const completedJob = personal.operations.some(
     (operation) => operation.status === "completed",
+  );
+  const campaign = getCampaignDashboardData(envelope.gameState);
+  const activeChapter = campaign.chapters.find(
+    (chapter) => chapter.id === campaign.activeChapterId,
   );
   return (
     <section className="page-content" aria-labelledby="dashboard-heading">
@@ -836,6 +856,22 @@ function Dashboard({ envelope }: { envelope: SaveEnvelope }) {
         />
       </div>
       <div className="dashboard-columns">
+        <section className="panel">
+          <h2>Current campaign goal</h2>
+          {activeChapter ? (
+            <>
+              <p>
+                Chapter {activeChapter.chapter} · {activeChapter.title}
+              </p>
+              <p className="muted">{activeChapter.summary}</p>
+            </>
+          ) : (
+            <p>Campaign complete. Continue building your citywide legacy.</p>
+          )}
+          <button type="button" onClick={onOpenCampaign}>
+            View campaign goals
+          </button>
+        </section>
         <section className="panel">
           <h2>City desk</h2>
           <p className="muted">

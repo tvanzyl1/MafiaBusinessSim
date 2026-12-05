@@ -21,7 +21,7 @@ const versionManifest: Plugin = {
       source: JSON.stringify({
         appVersion: version,
         buildId,
-        schemaVersion: 10,
+        schemaVersion: 11,
       }),
     });
   },
@@ -33,7 +33,7 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(version),
     __BUILD_ID__: JSON.stringify(buildId),
-    __SCHEMA_VERSION__: "10",
+    __SCHEMA_VERSION__: "11",
   },
   build: {
     manifest: true,

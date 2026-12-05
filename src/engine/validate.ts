@@ -19,10 +19,11 @@ import { validateRivalEconomyState } from "./rivals";
 import { validateTerritoryState } from "./territory";
 import { isDevelopmentProperty } from "./territory";
 import { validateManagementState } from "./management";
+import { validateCampaignState } from "./campaign";
 
 export function validateState(state: GameState): Result<true> {
   if (
-    state.stateVersion !== 10 ||
+    state.stateVersion !== 11 ||
     !Number.isSafeInteger(state.revision) ||
     state.revision < 0 ||
     !Number.isSafeInteger(state.clockMinute) ||
@@ -111,6 +112,11 @@ export function validateState(state: GameState): Result<true> {
     return invalid(
       "INVALID_OPERATION",
       "Management policy, budget or exception state is invalid.",
+    );
+  if (!validateCampaignState(state))
+    return invalid(
+      "INVALID_OPERATION",
+      "Campaign completions, achievements or review state is invalid.",
     );
 
   const transactionIds = new Set<string>();
@@ -235,7 +241,9 @@ export function validateState(state: GameState): Result<true> {
             project.dueMinute === task.dueMinute,
         )) ||
       (task.kind === "management_review" &&
-        task.dueMinute !== state.managementState.nextReviewMinute)
+        task.dueMinute !== state.managementState.nextReviewMinute) ||
+      (task.kind === "campaign_review" &&
+        task.dueMinute !== state.campaignState.nextReviewMinute)
     )
       return invalid("INVALID_TASK", `Scheduled task ${task.id} is invalid.`);
     taskIds.add(task.id);

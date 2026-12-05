@@ -57,7 +57,8 @@ export type JournalTransaction = {
     | "property_development"
     | "minor_faction_capitalization"
     | "minor_faction_upkeep"
-    | "minor_faction_collapse";
+    | "minor_faction_collapse"
+    | "campaign_reward";
   requestId: string;
   postings: Posting[];
 };
@@ -176,6 +177,12 @@ export type ManagementReviewTask = {
   dueMinute: number;
   phase: number;
   kind: "management_review";
+};
+export type CampaignReviewTask = {
+  id: string;
+  dueMinute: number;
+  phase: number;
+  kind: "campaign_review";
 };
 
 export type EventTargetType = "player" | "business" | "vehicle" | "district";
@@ -452,6 +459,32 @@ export type ManagementState = {
   nextReviewMinute: number;
 };
 
+export type CampaignCompletion = {
+  objectiveId: string;
+  pathId: string;
+  completedMinute: number;
+  rewardCents: number;
+  rewardTransactionId: string;
+};
+export type AchievementUnlock = {
+  achievementId: string;
+  unlockedMinute: number;
+};
+export type CampaignArcStepCompletion = {
+  arcId: string;
+  stepId: string;
+  completedMinute: number;
+};
+export type CampaignState = {
+  completions: CampaignCompletion[];
+  achievements: AchievementUnlock[];
+  contactArcSteps: CampaignArcStepCompletion[];
+  lifetimeIncomeCents: number;
+  journalCursor: number;
+  influenceSinceMinute: Record<string, number>;
+  nextReviewMinute: number;
+};
+
 export type ScheduledTask =
   | CreditTask
   | OperationCompletionTask
@@ -468,7 +501,8 @@ export type ScheduledTask =
   | RivalDecisionTask
   | TerritoryUpdateTask
   | DevelopmentCompletionTask
-  | ManagementReviewTask;
+  | ManagementReviewTask
+  | CampaignReviewTask;
 
 export type ContactInstance = {
   id: string;
@@ -546,7 +580,7 @@ export type RealEstateState = {
 };
 
 export type GameState = {
-  stateVersion: 9 | 10;
+  stateVersion: 9 | 10 | 11;
   revision: number;
   clockMinute: number;
   playerId: string;
@@ -565,6 +599,7 @@ export type GameState = {
   rivalEconomyState: RivalEconomyState;
   territoryState: TerritoryState;
   managementState: ManagementState;
+  campaignState: CampaignState;
 };
 
 export type DomainErrorCode =

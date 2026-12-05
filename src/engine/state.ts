@@ -13,6 +13,7 @@ import {
 } from "./rivals";
 import { initializeTerritory } from "./territory";
 import { initializeManagement } from "./management";
+import { initializeCampaign } from "./campaign";
 import type { GameDifficulty, GameState, Result } from "./types";
 
 export function createInitialState(options: {
@@ -248,11 +249,22 @@ export function createInitialState(options: {
       budgetUsage: [],
       nextReviewMinute: 360,
     },
+    campaignState: {
+      completions: [],
+      achievements: [],
+      contactArcSteps: [],
+      lifetimeIncomeCents: 0,
+      journalCursor: 0,
+      influenceSinceMinute: {},
+      nextReviewMinute: 1_440,
+    },
   };
   const withFactionProperties = initializeFactionProperties(initial);
   if (!withFactionProperties.ok) return withFactionProperties;
   const withRivals = initializeRivalEconomy(withFactionProperties.value);
   if (!withRivals.ok) return withRivals;
   const territory = initializeTerritory(withRivals.value);
-  return territory.ok ? initializeManagement(territory.value) : territory;
+  if (!territory.ok) return territory;
+  const management = initializeManagement(territory.value);
+  return management.ok ? initializeCampaign(management.value) : management;
 }

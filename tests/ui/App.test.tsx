@@ -45,6 +45,15 @@ describe("VICE-NET profiles and shell", () => {
       await screen.findByRole("heading", { name: "Welcome back, Mia Chen" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Ruthless")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Current campaign goal" }),
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: "View campaign goals" }),
+    );
+    expect(
+      screen.getByRole("heading", { name: "Campaign and long-term goals" }),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Classifieds/ }));
     expect(
       screen.getByRole("heading", { name: "Local work" }),
@@ -82,6 +91,22 @@ describe("VICE-NET profiles and shell", () => {
     expect(
       screen.getByRole("heading", { name: "No businesses to manage" }),
     ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Campaign" }));
+    expect(
+      screen.getByRole("heading", { name: "Campaign and long-term goals" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("0 of 9 chapters complete")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Capabilities at hand" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Eddie's Garage")).toBeInTheDocument();
+    expect(screen.getByText("First Paycheck")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Rankings" }));
+    expect(
+      screen.getByRole("heading", { name: "San Palmera rankings" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("You · Independent")).toBeInTheDocument();
+    expect(screen.getByText("Moretti Family")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Messages" }));
     expect(
       screen.getByRole("heading", { name: "Decision inbox" }),

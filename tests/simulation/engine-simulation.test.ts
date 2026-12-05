@@ -29,7 +29,7 @@ describe("headless engine smoke simulation", () => {
     expect(state.clockMinute).toBe(43_200);
     expect(state.accounts["account.player.cash"]?.balanceCents).toBe(0);
     expect(state.personal.arrearsCents).toBe(138_000);
-    expect(state.scheduledTasks).toHaveLength(12);
+    expect(state.scheduledTasks).toHaveLength(13);
     expect(state.journal).toHaveLength(3_496);
     expect(
       state.businessState.businesses.some(

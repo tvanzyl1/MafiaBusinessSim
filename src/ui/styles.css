@@ -559,6 +559,99 @@ h2 {
   margin: 0.25rem 0;
 }
 
+.campaign-summary {
+  display: grid;
+  gap: 0.3rem;
+  margin: 1rem 0 1.5rem;
+  padding: 1rem;
+  border: 1px solid var(--turquoise);
+  border-radius: 5px;
+  background: #183a3b;
+}
+.campaign-summary span,
+.campaign-paths span {
+  color: var(--muted);
+}
+.campaign-chapters,
+.campaign-capabilities,
+.campaign-arcs,
+.campaign-achievements,
+.city-ranking-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+.campaign-chapter,
+.campaign-capability,
+.campaign-arc,
+.campaign-achievement,
+.city-ranking {
+  min-width: 0;
+  margin: 0;
+}
+.campaign-chapter-heading,
+.city-ranking-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+.campaign-chapter h3,
+.campaign-arc h3,
+.campaign-achievement h3 {
+  margin: 0;
+}
+.campaign-paths {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  padding-left: 1.25rem;
+}
+.campaign-paths li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 0.8rem;
+}
+.campaign-arc ol {
+  display: grid;
+  gap: 0.45rem;
+  padding-left: 1.4rem;
+}
+.campaign-arc li span {
+  color: var(--turquoise);
+}
+.locked-achievement {
+  opacity: 0.78;
+}
+.player-ranking {
+  border-color: var(--turquoise);
+}
+.city-ranking h2 {
+  margin: 0;
+}
+.city-ranking dl {
+  display: grid;
+  gap: 0.6rem;
+  margin: 1rem 0 0;
+}
+.city-ranking dl div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.3rem 0.7rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.5rem;
+}
+.city-ranking dt {
+  color: var(--muted);
+}
+.city-ranking dd {
+  margin: 0;
+  text-align: right;
+}
+
 .manager-policy-status {
   color: var(--accent);
   font-weight: 700;
@@ -860,6 +953,13 @@ h2 {
   }
   .property-toolbar p {
     grid-column: auto;
+  }
+  .campaign-chapters,
+  .campaign-capabilities,
+  .campaign-arcs,
+  .campaign-achievements,
+  .city-ranking-list {
+    grid-template-columns: 1fr;
   }
   .district-picker {
     grid-template-columns: 1fr;

@@ -16,14 +16,15 @@ import {
 } from "../engine/rivals";
 import { initializeTerritory } from "../engine/territory";
 import { initializeManagement } from "../engine/management";
+import { initializeCampaign } from "../engine/campaign";
 
 export const SAVE_FORMAT = "neon-syndicate-save";
-export const CURRENT_SCHEMA_VERSION = 10;
+export const CURRENT_SCHEMA_VERSION = 11;
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 
 export type SaveEnvelope = {
   format: typeof SAVE_FORMAT;
-  schemaVersion: 10;
+  schemaVersion: 11;
   contentVersion: string;
   gameVersion: string;
   buildId: string;
@@ -53,7 +54,7 @@ export function createEnvelope(input: {
   const envelope: SaveEnvelope = {
     format: SAVE_FORMAT,
     schemaVersion: CURRENT_SCHEMA_VERSION,
-    contentVersion: input.contentVersion ?? "9",
+    contentVersion: input.contentVersion ?? "11",
     gameVersion: __APP_VERSION__,
     buildId: __BUILD_ID__,
     profileId: input.profileId,
@@ -181,7 +182,7 @@ function migrateEnvelope(record: Record<string, unknown>): DecodeResult {
     };
     const toV3 = migrateLegacyToV3(migrated);
     return toV3.ok
-      ? migrateToV9(
+      ? migrateToV11(
           migrateV6ToV7(
             migrateV5ToV6(
               migrateV4ToV5(
@@ -195,7 +196,7 @@ function migrateEnvelope(record: Record<string, unknown>): DecodeResult {
   if (record.schemaVersion === 1 && record.format === SAVE_FORMAT) {
     const toV3 = migrateLegacyToV3(record);
     return toV3.ok
-      ? migrateToV9(
+      ? migrateToV11(
           migrateV6ToV7(
             migrateV5ToV6(
               migrateV4ToV5(
@@ -209,7 +210,7 @@ function migrateEnvelope(record: Record<string, unknown>): DecodeResult {
   if (record.schemaVersion === 2 && record.format === SAVE_FORMAT) {
     const toV3 = migrateV2ToV3(record);
     return toV3.ok
-      ? migrateToV9(
+      ? migrateToV11(
           migrateV6ToV7(
             migrateV5ToV6(
               migrateV4ToV5(
@@ -221,11 +222,11 @@ function migrateEnvelope(record: Record<string, unknown>): DecodeResult {
       : toV3;
   }
   if (record.schemaVersion === 3 && record.format === SAVE_FORMAT)
-    return migrateToV9(
+    return migrateToV11(
       migrateV6ToV7(migrateV5ToV6(migrateV4ToV5(migrateV3ToV4(record)))),
     );
   if (record.schemaVersion === 4 && record.format === SAVE_FORMAT)
-    return migrateToV9(
+    return migrateToV11(
       migrateV6ToV7(
         migrateV5ToV6(
           migrateV4ToV5({
@@ -237,7 +238,7 @@ function migrateEnvelope(record: Record<string, unknown>): DecodeResult {
       ),
     );
   if (record.schemaVersion === 5 && record.format === SAVE_FORMAT)
-    return migrateToV9(
+    return migrateToV11(
       migrateV6ToV7(
         migrateV5ToV6({
           ok: true,
@@ -247,7 +248,7 @@ function migrateEnvelope(record: Record<string, unknown>): DecodeResult {
       ),
     );
   if (record.schemaVersion === 6 && record.format === SAVE_FORMAT)
-    return migrateToV9(
+    return migrateToV11(
       migrateV6ToV7({
         ok: true,
         value: record as unknown as SaveEnvelope,
@@ -255,21 +256,31 @@ function migrateEnvelope(record: Record<string, unknown>): DecodeResult {
       }),
     );
   if (record.schemaVersion === 7 && record.format === SAVE_FORMAT)
-    return migrateToV9({
+    return migrateToV11({
       ok: true,
       value: record as unknown as SaveEnvelope,
       migrated: false,
     });
   if (record.schemaVersion === 8 && record.format === SAVE_FORMAT)
-    return migrateV9ToV10(
-      migrateV8ToV9({
+    return migrateV10ToV11(
+      migrateV9ToV10(
+        migrateV8ToV9({
+          ok: true,
+          value: record as unknown as SaveEnvelope,
+          migrated: false,
+        }),
+      ),
+    );
+  if (record.schemaVersion === 9 && record.format === SAVE_FORMAT)
+    return migrateV10ToV11(
+      migrateV9ToV10({
         ok: true,
         value: record as unknown as SaveEnvelope,
         migrated: false,
       }),
     );
-  if (record.schemaVersion === 9 && record.format === SAVE_FORMAT)
-    return migrateV9ToV10({
+  if (record.schemaVersion === 10 && record.format === SAVE_FORMAT)
+    return migrateV10ToV11({
       ok: true,
       value: record as unknown as SaveEnvelope,
       migrated: false,
@@ -489,7 +500,11 @@ function migrateV7ToV8(previous: DecodeResult): DecodeResult {
   };
 }
 
-function migrateToV9(previous: DecodeResult): DecodeResult {
+function migrateToV11(previous: DecodeResult): DecodeResult {
+  return migrateV10ToV11(migrateToV10(previous));
+}
+
+function migrateToV10(previous: DecodeResult): DecodeResult {
   return migrateV9ToV10(migrateV8ToV9(migrateV7ToV8(previous)));
 }
 
@@ -585,6 +600,44 @@ function migrateV9ToV10(previous: DecodeResult): DecodeResult {
       ...record,
       schemaVersion: 10,
       contentVersion: "10",
+      gameState: initialized.value,
+    } as unknown as SaveEnvelope,
+    migrated: true,
+  };
+}
+
+function migrateV10ToV11(previous: DecodeResult): DecodeResult {
+  if (!previous.ok) return previous;
+  const record = previous.value as unknown as Record<string, unknown>;
+  if (!isRecord(record.gameState))
+    return { ok: false, error: "Save game state is missing." };
+  const legacy = record.gameState;
+  if (
+    legacy.stateVersion !== 10 ||
+    !Array.isArray(legacy.scheduledTasks) ||
+    !isRecord(legacy.managementState)
+  )
+    return { ok: false, error: "M12 game state cannot migrate to M13." };
+  const gameState = {
+    ...legacy,
+    stateVersion: 11,
+    scheduledTasks: (legacy.scheduledTasks as unknown[]).filter(
+      (task) => !isRecord(task) || task.kind !== "campaign_review",
+    ),
+    campaignState: undefined,
+  } as unknown as GameState;
+  const initialized = initializeCampaign(gameState);
+  if (!initialized.ok)
+    return {
+      ok: false,
+      error: "M12 save cannot safely initialize campaign progress.",
+    };
+  return {
+    ok: true,
+    value: {
+      ...record,
+      schemaVersion: 11,
+      contentVersion: "11",
       gameState: initialized.value,
     } as unknown as SaveEnvelope,
     migrated: true,

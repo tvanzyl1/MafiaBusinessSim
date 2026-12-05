@@ -288,7 +288,7 @@ test("shows same-origin updates and saves before the reload", async ({
       body: JSON.stringify({
         appVersion: "0.2.0",
         buildId: "next-build",
-        schemaVersion: 10,
+        schemaVersion: 11,
       }),
     }),
   );
@@ -398,4 +398,38 @@ test("opens the active Personnel app at desktop and phone widths", async ({
     viewportWidth: innerWidth,
   }));
   expect(dimensions.pageWidth).toBeLessThanOrEqual(dimensions.viewportWidth);
+});
+
+test("opens campaign guidance and simulated city rankings on a phone viewport", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Profile name").fill("Campaign Explorer");
+  await page.getByRole("button", { name: "Create local profile" }).click();
+  await page.getByRole("button", { name: "Campaign", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Campaign and long-term goals" }),
+  ).toBeVisible();
+  await expect(page.getByText("0 of 9 chapters complete")).toBeVisible();
+  await expect(page.getByText("Eddie's Garage")).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      ),
+    )
+    .toBeLessThanOrEqual(0);
+  await page.getByRole("button", { name: "Rankings", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "San Palmera rankings" }),
+  ).toBeVisible();
+  await expect(page.getByText("Moretti Family")).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      ),
+    )
+    .toBeLessThanOrEqual(0);
 });

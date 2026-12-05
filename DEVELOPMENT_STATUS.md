@@ -1,7 +1,7 @@
 # Development status
 
-Status: M12 implementation complete; awaiting owner acceptance.
-Active milestone: M12. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11.
+Status: M13 implementation in progress.
+Active milestone: M13. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12.
 
 | Item                                   | Status                                                                                                                                                                                                       |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -11,7 +11,31 @@ Active milestone: M12. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M
 | Simulation and UI                      | M01 deterministic engine; M04 personal economy; M05 city/property market; M06 businesses; M07 crew/logistics; M08 events and police pressure; M09 organizations; M10 rival economies and competitive markets; M11 territory and development; M12 managers and automation |
 | Saves/migrations                       | M02 local versioned slots; schema 1→2 through M08 schema 5→6, M09 schema 6→7, M10 schema 7→8, M11 schema 8→9; M12 migration in progress                                                                         |
 | CI and deployment                      | CI validation; manual Pages workflow deploys validated `dist` through the `github-pages` environment                                                                                                           |
-| Automated tests                        | M11 `$env:CI='true'; npm run validate` passed: 82 unit/UI, 21 integration, 1 simulation and 11 E2E tests                                                                                                     |
+| Automated tests                        | M13 `npm run validate` passed: 91 unit/UI, 23 integration/persistence, 1 simulation and 12 E2E tests, plus lint, format, typecheck, production build and deployment artifact check                              |
+
+## M12 acceptance — 2026-12-05
+
+Owner accepted M12 and authorized progression to M13.
+
+## M13 implementation handoff — 2026-12-05
+
+Implemented nine sequential campaign chapters with multiple independent, business and faction paths; daily virtual-time objective reviews; recorded contact arcs and achievements; one-time chapter rewards posted to the balanced ledger; and sustained-influence tracking. Campaign progress is historical after completion, requirements use actual state rather than chapter number to show capabilities, and finishing Chapter IX leaves the sandbox open. The dashboard shows the current goal; Campaign and Rankings apps display route progress, contact arcs, unlocked achievements, current capabilities, and simulated city comparisons. Rankings expose estimated wealth bands, visible holdings and influence, not rival treasury balances. Save schema 10 migrates to schema 11 while preserving prior state. P31 records M13’s values as provisional.
+
+Files added: `src/content/campaign.ts`, `src/engine/campaign.ts`, `src/ui/CampaignApp.tsx`, and `tests/unit/campaign.test.ts`. Updated: engine types, initialization, command/tick evaluation and validation; save migration/version metadata; dashboard/navigation/styles; campaign and ranking UI/E2E tests; `tests/README.md`; P31 in `docs/24_DECISION_REGISTER.md`; `CHANGELOG.md`, `README.md`, and this status file.
+
+Actual checks:
+
+- `npm run validate` — exit 0. Lint, formatting, strict typecheck; 91 unit/UI tests; 23 integration/persistence tests; 1 deterministic simulation; production build and deployment artifact check; 12 Playwright E2E tests.
+- CI mismatch investigation: the latest [manual Pages run](https://github.com/tvanzyl1/MafiaBusinessSim/actions/runs/47497764083) failed on the same M12 commit whose push validation passed. Its public check annotation identifies `tests/unit/territory.test.ts:191` timing out at 30 seconds, not the reported Playwright width assertion. That year-long deterministic simulation takes about 24 seconds locally, so its per-test limit is now 60 seconds; assertions are unchanged. The targeted territory suite passed (6 tests), and full `npm run validate` passed after the timeout adjustment.
+- The reported `Expected: <= 320, Received: 324` corresponds to a page-width-versus-viewport assertion; it does not match the latest deployment run’s failure annotation. The property-lease test at `tests/e2e/vice-net.spec.ts:183` currently polls the overflow delta against zero. All 12 E2E tests, including that flow and the business exchange narrow-viewport check, passed in the latest local validation.
+- Campaign tests cover independent and faction paths, sequential chapter availability, one-time $100 reward posting across save/reload, historical completion after leaving a faction, declarative-content validation, the 30-day/40% influence boundary and reset when influence is lost, contact arcs, and estimated rankings without rival cash exposure.
+- Save tests cover schema 10→11 and prior migration chains. E2E checks cover Campaign and Rankings at 320 px with no horizontal overflow. Manual desktop browser and physical mobile checks were not performed; Playwright was headless and mobile verification used viewport emulation. Pages was not dispatched and no deployment occurred.
+
+Limitations and open items: P31 chapter thresholds, $100 rewards, 40%/30-day influence target, and wealth bands are provisional for M15 review. The production bundle is 528.6 kB and triggers Vite’s >500 kB chunk warning; build succeeds. Contact arcs currently cover the four starter contacts. No material confirmed decision was changed.
+
+Acceptance checklist: multiple independent, business and faction paths are viable; chapter completion and rewards persist exactly once; chapters resolve in order and completed goals remain historical; influence requires 30 uninterrupted game days at 40%; no disaster or criminal action is mandatory; Chapter IX keeps the sandbox open; rankings show estimated rival wealth. Automated criteria passed. Manual desktop/mobile checks remain unverified.
+
+Handoff: M13 implementation and automated validation are complete. Await owner acceptance before starting M14.
 
 ## M10 acceptance — 2026-12-05
 

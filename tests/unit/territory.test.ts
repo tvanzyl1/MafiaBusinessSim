@@ -238,5 +238,5 @@ describe("M11 territory and finite development", () => {
       ),
     ).toBe(true);
     expect(validateState(nextDay.value).ok).toBe(true);
-  }, 30_000);
+  }, 60_000);
 });

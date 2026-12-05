@@ -1,6 +1,6 @@
 # M12 — Earned delegation and management by exception
 
-Status: implementation complete; awaiting owner acceptance. M11 accepted by owner on 2026-12-05.
+Status: accepted by owner on 2026-12-05. M11 accepted by owner on 2026-12-05.
 
 ## Read first
 

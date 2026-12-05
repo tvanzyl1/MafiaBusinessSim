@@ -1,6 +1,13 @@
 export { createRng, nextUint32 } from "./rng";
 export { createInitialState } from "./state";
 export { validateState } from "./validate";
+export {
+  campaignPredicateSatisfied,
+  evaluateCampaign,
+  getCampaignDashboardData,
+  getCityRankings,
+  validateCampaignRuntimeContent,
+} from "./campaign";
 export type * from "./types";
 
 import { advanceTime, scheduleCredit, transfer } from "./commands";
@@ -12,6 +19,7 @@ import { executeEventCommand } from "./events";
 import { executeOrganizationCommand } from "./organizations";
 import { executeDevelopmentCommand } from "./development";
 import { executeManagementCommand } from "./management";
+import { evaluateCampaign } from "./campaign";
 import { validateState } from "./validate";
 import type {
   GameState,
@@ -64,8 +72,10 @@ export function execute(state: GameState, command: Command): Result<GameState> {
                       ? executeOrganizationCommand(state, command)
                       : executePersonalCommand(state, command);
   if (!result.ok) return result;
-  const valid = validateState(result.value);
-  return valid.ok ? result : { ok: false, error: valid.error };
+  const campaign = evaluateCampaign(result.value, true);
+  if (!campaign.ok) return { ok: false, error: campaign.error };
+  const valid = validateState(campaign.value);
+  return valid.ok ? campaign : { ok: false, error: valid.error };
 }
 
 function isManagementCommand(command: Command): command is ManagementCommand {
@@ -96,8 +106,10 @@ export function advance(
   if (!current.ok) return current;
   const result = advanceTime(state, targetMinute, options);
   if (!result.ok) return result;
-  const valid = validateState(result.value);
-  return valid.ok ? result : { ok: false, error: valid.error };
+  const campaign = evaluateCampaign(result.value, true);
+  if (!campaign.ok) return { ok: false, error: campaign.error };
+  const valid = validateState(campaign.value);
+  return valid.ok ? campaign : { ok: false, error: valid.error };
 }
 
 function isEventCommand(command: Command): command is EventCommand {

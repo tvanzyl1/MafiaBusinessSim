@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — M13 campaign and long-term goals
+
+- Added nine sequential campaign chapters with independent, business and faction alternatives, daily virtual-time reviews, durable achievements, contact arcs and one-time ledgered chapter rewards. Campaign completion leaves the sandbox open.
+- Added current-goal dashboard guidance and Campaign/Rankings apps. City rankings use estimated wealth bands and visible holdings/influence while keeping rival cash balances private. Save schema 10 migrates to schema 11.
+
 ## Unreleased — M12 earned delegation and automation
 
 - Added supervisor, business manager and division manager roles; six-hour virtual management reviews; bounded reorder, equipment repair, worker replacement and price policies with daily budgets; and deduplicated owner attention exceptions.
