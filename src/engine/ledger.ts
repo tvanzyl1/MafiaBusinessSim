@@ -6,6 +6,11 @@ import type {
   Result,
   JournalTransaction as Transaction,
 } from "./types";
+import {
+  appendAppliedRequestIds,
+  appendJournalTransaction,
+  hasAppliedRequestId,
+} from "./workingCollections";
 
 export function recordLedgerTransaction(
   state: GameState,
@@ -20,7 +25,7 @@ export function recordLedgerTransaction(
   if (
     !input.requestId.trim() ||
     input.requestId.length > 120 ||
-    state.appliedRequestIds.includes(input.requestId)
+    hasAppliedRequestId(state.appliedRequestIds, input.requestId)
   )
     return failure(
       state,
@@ -75,7 +80,9 @@ export function recordLedgerTransaction(
   const appliedRequestIds = input.appliedRequestIds ?? [input.requestId];
   if (
     appliedRequestIds.some((id) => !id.trim() || id.length > 120) ||
-    appliedRequestIds.some((id) => state.appliedRequestIds.includes(id))
+    appliedRequestIds.some((id) =>
+      hasAppliedRequestId(state.appliedRequestIds, id),
+    )
   )
     return failure(
       state,
@@ -90,8 +97,11 @@ export function recordLedgerTransaction(
       revision: state.revision + 1,
       nextId: state.nextId + 1,
       accounts,
-      journal: [...state.journal, transaction],
-      appliedRequestIds: [...state.appliedRequestIds, ...appliedRequestIds],
+      journal: appendJournalTransaction(state.journal, transaction),
+      appliedRequestIds: appendAppliedRequestIds(
+        state.appliedRequestIds,
+        appliedRequestIds,
+      ),
     },
   };
 }

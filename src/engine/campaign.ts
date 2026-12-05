@@ -15,6 +15,8 @@ import type {
 import { VEHICLE_DEFINITIONS } from "../content/personal";
 import { DISTRICT_DEFINITIONS } from "../content/city";
 import { recordLedgerTransaction } from "./ledger";
+import { hasAppliedRequestId } from "./workingCollections";
+import { findArchivedTransaction } from "./journalArchive";
 import type {
   CampaignCompletion,
   CampaignReviewTask,
@@ -147,7 +149,8 @@ export function evaluateCampaign(
     state.campaignState.lifetimeIncomeCents,
     incomeSinceCursor(state),
   ]);
-  const journalCursor = state.journal.length;
+  const journalCursor =
+    state.journalArchive.archivedTransactionCount + state.journal.length;
   if (trackInfluence)
     influenceSinceMinute = updateInfluenceSince(state, influenceSinceMinute);
   state = {
@@ -299,7 +302,8 @@ export function validateCampaignState(state: GameState): boolean {
     campaign.lifetimeIncomeCents < 0 ||
     !Number.isSafeInteger(campaign.journalCursor) ||
     campaign.journalCursor < 0 ||
-    campaign.journalCursor > state.journal.length
+    campaign.journalCursor >
+      state.journalArchive.archivedTransactionCount + state.journal.length
   )
     return false;
   const reviewTasks = state.scheduledTasks.filter(
@@ -318,8 +322,9 @@ export function validateCampaignState(state: GameState): boolean {
     const path = objective?.paths.find(
       (entry) => entry.id === completion.pathId,
     );
-    const transaction = state.journal.find(
-      (entry) => entry.id === completion.rewardTransactionId,
+    const transaction = findArchivedTransaction(
+      state,
+      completion.rewardTransactionId,
     );
     const previous =
       objective &&
@@ -332,7 +337,7 @@ export function validateCampaignState(state: GameState): boolean {
       !transaction ||
       transaction.cause !== "campaign_reward" ||
       transaction.requestId !== `campaign.reward.${objective.id}` ||
-      !state.appliedRequestIds.includes(transaction.requestId) ||
+      !hasAppliedRequestId(state.appliedRequestIds, transaction.requestId) ||
       !transaction.postings.some(
         (posting) =>
           posting.accountId === "account.player.cash" &&
@@ -753,9 +758,14 @@ export function campaignPredicateSatisfied(
 }
 
 function incomeSinceCursor(state: GameState): number {
+  const retainedCursor = Math.max(
+    0,
+    state.campaignState.journalCursor -
+      state.journalArchive.archivedTransactionCount,
+  );
   return safeCentsSum(
     state.journal
-      .slice(state.campaignState.journalCursor)
+      .slice(retainedCursor)
       .filter((transaction) => LIFETIME_INCOME_CAUSES.has(transaction.cause))
       .flatMap((transaction) =>
         transaction.postings

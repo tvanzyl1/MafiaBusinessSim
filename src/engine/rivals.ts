@@ -23,6 +23,7 @@ import {
 } from "../content/workforce";
 import { nextUint32 } from "./rng";
 import { recordLedgerTransaction } from "./ledger";
+import { hasAppliedRequestId } from "./workingCollections";
 import { executeFactionPropertyPurchase } from "./realEstate";
 import { executeFactionBusinessCommand } from "./businesses";
 import {
@@ -119,7 +120,7 @@ export function initializeRivalEconomy(
     return failure("INVALID_OPERATION", "Rival faction account was not found.");
   const capitalizationRequest = "system.rival-capitalization";
   let openedState: GameState;
-  if (prepared.appliedRequestIds.includes(capitalizationRequest)) {
+  if (hasAppliedRequestId(prepared.appliedRequestIds, capitalizationRequest)) {
     openedState = prepared;
   } else {
     const opened = recordLedgerTransaction(prepared, {

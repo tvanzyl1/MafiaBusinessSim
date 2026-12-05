@@ -9,6 +9,10 @@ import {
 } from "../content/personal";
 import { nextUint32 } from "./rng";
 import { recordLedgerTransaction } from "./ledger";
+import {
+  appendAppliedRequestIds,
+  hasAppliedRequestId,
+} from "./workingCollections";
 import type {
   DailyExpenseTask,
   DomainError,
@@ -106,7 +110,7 @@ export function executePersonalCommand(
       "INVALID_REQUEST_ID",
       "Request ID must contain 1–120 characters.",
     );
-  if (state.appliedRequestIds.includes(command.requestId))
+  if (hasAppliedRequestId(state.appliedRequestIds, command.requestId))
     return failure("DUPLICATE_REQUEST", "Request ID has already been applied.");
 
   if (command.type === "startJob") return startJob(state, command);
@@ -346,7 +350,9 @@ function startJob(
       ...state,
       revision: state.revision + 1,
       nextId: state.nextId + 2,
-      appliedRequestIds: [...state.appliedRequestIds, command.requestId],
+      appliedRequestIds: appendAppliedRequestIds(state.appliedRequestIds, [
+        command.requestId,
+      ]),
       personal: {
         ...state.personal,
         offers: isFallback
@@ -516,7 +522,9 @@ function changeHousing(
     value: {
       ...state,
       revision: state.revision + 1,
-      appliedRequestIds: [...state.appliedRequestIds, command.requestId],
+      appliedRequestIds: appendAppliedRequestIds(state.appliedRequestIds, [
+        command.requestId,
+      ]),
       personal: { ...state.personal, housingId: command.housingId },
     },
   };

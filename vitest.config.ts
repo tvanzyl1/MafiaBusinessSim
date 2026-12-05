@@ -6,7 +6,7 @@ export default defineConfig({
   define: {
     __APP_VERSION__: '"0.1.0"',
     __BUILD_ID__: '"test-build"',
-    __SCHEMA_VERSION__: "12",
+    __SCHEMA_VERSION__: "13",
   },
   test: {
     projects: [
@@ -42,7 +42,15 @@ export default defineConfig({
         extends: true,
         test: {
           name: "simulation",
-          include: ["tests/simulation/**/*.test.ts"],
+          include: ["tests/simulation/*.test.ts"],
+          environment: "node",
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "simulation-full",
+          include: ["tests/simulation/full/**/*.test.ts"],
           environment: "node",
         },
       },

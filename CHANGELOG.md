@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — M15 retention, simulation and mobile verification
+
+- Reduced engine journal/request-ID copy overhead, added bounded 30-day detailed-ledger retention with monthly archive summaries, preserved durable campaign/loan references, and added schema 12→13 migration plus an Archives view.
+- Added seeded full simulation audits, long-horizon save import/export stress, deterministic replay checks and responsive Archives navigation. The archive policy and request-ID reuse window are recorded as proposed P33 for owner review.
+
 ## Unreleased — M14 advanced content and finance
 
 - Added the approved garage and bar businesses, box truck upgrade, expanded financial reporting, loan contacts, and three new events.

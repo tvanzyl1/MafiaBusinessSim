@@ -166,6 +166,13 @@ describe("VICE-NET profiles and shell", () => {
       screen.getByRole("heading", { name: "Financial reports" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Debt and net worth")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Archives" }));
+    expect(
+      screen.getByRole("heading", { name: "Historical ledger archive" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Monthly summaries appear after your first game month."),
+    ).toBeInTheDocument();
   });
 
   it("previews a save before importing it into a fresh profile", async () => {

@@ -210,7 +210,7 @@ export function createInitialState(options: {
   const organizationRuntime = initializeOrganizationState();
 
   const initial: GameState = {
-    stateVersion: 12,
+    stateVersion: 13,
     revision: 0,
     clockMinute: 0,
     playerId,
@@ -232,6 +232,13 @@ export function createInitialState(options: {
         ],
       },
     ],
+    journalArchive: {
+      archivedTransactionCount: 0,
+      throughMinute: 0,
+      openingBalances: {},
+      months: [],
+      pinnedTransactions: [],
+    },
     appliedRequestIds: ["system.opening_balance"],
     scheduledTasks: [
       ...personal.scheduledTasks,
@@ -285,6 +292,6 @@ export function createInitialState(options: {
   if (!management.ok) return management;
   const campaign = initializeCampaign(management.value);
   return campaign.ok
-    ? { ok: true, value: { ...campaign.value, stateVersion: 12 } }
+    ? { ok: true, value: { ...campaign.value, stateVersion: 13 } }
     : campaign;
 }

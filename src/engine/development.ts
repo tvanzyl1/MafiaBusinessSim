@@ -7,6 +7,7 @@ import {
   DISTRICT_POPULATION_CAP_UNITS,
 } from "../content/territory";
 import { recordLedgerTransaction } from "./ledger";
+import { hasAppliedRequestId } from "./workingCollections";
 import { isDevelopmentProperty } from "./territory";
 import type {
   DevelopmentCommand,
@@ -22,7 +23,7 @@ export function executeDevelopmentCommand(
   if (
     !command.requestId.trim() ||
     command.requestId.length > 120 ||
-    state.appliedRequestIds.includes(command.requestId)
+    hasAppliedRequestId(state.appliedRequestIds, command.requestId)
   )
     return failure(
       "INVALID_REQUEST_ID",

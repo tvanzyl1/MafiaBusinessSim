@@ -16,6 +16,10 @@ import {
   validateWorkforceContent,
 } from "../content/workforce";
 import { recordLedgerTransaction } from "./ledger";
+import {
+  appendAppliedRequestIds,
+  hasAppliedRequestId,
+} from "./workingCollections";
 import { nextUint32 } from "./rng";
 import {
   businessCashAccountId,
@@ -226,7 +230,7 @@ export function settleSupplyRunTask(
     }
   }
   const settlementId = `settlement:${operation.operationId}`;
-  if (state.appliedRequestIds.includes(settlementId))
+  if (hasAppliedRequestId(state.appliedRequestIds, settlementId))
     return failure(
       "DUPLICATE_REQUEST",
       "Supply run settlement has already been applied.",
@@ -275,7 +279,9 @@ export function settleSupplyRunTask(
   } else
     draft = {
       ...draft,
-      appliedRequestIds: [...draft.appliedRequestIds, settlementId],
+      appliedRequestIds: appendAppliedRequestIds(draft.appliedRequestIds, [
+        settlementId,
+      ]),
     };
   const employees = draft.workforceState.employees.map((e) =>
     e.employeeId === operation.driverEmployeeId
@@ -348,7 +354,9 @@ function recruit(
       ...state,
       revision: state.revision + 1,
       nextId: state.nextId + 1,
-      appliedRequestIds: [...state.appliedRequestIds, c.requestId],
+      appliedRequestIds: appendAppliedRequestIds(state.appliedRequestIds, [
+        c.requestId,
+      ]),
       workforceState: {
         ...state.workforceState,
         employees: [
@@ -437,7 +445,9 @@ function assign(
     ...draft,
     revision: state.revision + 1,
     nextId,
-    appliedRequestIds: [...state.appliedRequestIds, c.requestId],
+    appliedRequestIds: appendAppliedRequestIds(state.appliedRequestIds, [
+      c.requestId,
+    ]),
     scheduledTasks: tasks,
     businessState: { ...state.businessState, businesses },
     workforceState: {
@@ -487,7 +497,9 @@ function dismiss(
     value: {
       ...state,
       revision: state.revision + 1,
-      appliedRequestIds: [...state.appliedRequestIds, c.requestId],
+      appliedRequestIds: appendAppliedRequestIds(state.appliedRequestIds, [
+        c.requestId,
+      ]),
       scheduledTasks: state.scheduledTasks.filter(
         (t) =>
           !(t.kind === "employee_payroll" && t.employeeId === e.employeeId),
@@ -1048,7 +1060,8 @@ export function validateWorkforceState(state: GameState): boolean {
     }
     if (
       o.status === "completed" &&
-      (!o.settlementId || !state.appliedRequestIds.includes(o.settlementId))
+      (!o.settlementId ||
+        !hasAppliedRequestId(state.appliedRequestIds, o.settlementId))
     )
       return false;
     if (
@@ -1079,7 +1092,11 @@ export function validateWorkforceState(state: GameState): boolean {
 }
 
 function validRequest(s: GameState, id: string): boolean {
-  return !!id.trim() && id.length <= 120 && !s.appliedRequestIds.includes(id);
+  return (
+    !!id.trim() &&
+    id.length <= 120 &&
+    !hasAppliedRequestId(s.appliedRequestIds, id)
+  );
 }
 function taskId(n: number): string {
   return `task-${n.toString().padStart(6, "0")}`;

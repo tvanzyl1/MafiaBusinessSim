@@ -42,8 +42,8 @@ export async function createProfile(input: {
   if (!state.ok) throw new Error(state.error.message);
   const envelope: SaveEnvelope = {
     format: "neon-syndicate-save",
-    schemaVersion: 12,
-    contentVersion: "12",
+    schemaVersion: 13,
+    contentVersion: "13",
     gameVersion: __APP_VERSION__,
     buildId: __BUILD_ID__,
     profileId,

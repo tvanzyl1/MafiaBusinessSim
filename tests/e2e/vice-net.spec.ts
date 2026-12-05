@@ -288,7 +288,7 @@ test("shows same-origin updates and saves before the reload", async ({
       body: JSON.stringify({
         appVersion: "0.2.0",
         buildId: "next-build",
-        schemaVersion: 12,
+        schemaVersion: 13,
       }),
     }),
   );
@@ -413,6 +413,10 @@ test("borrows within the approved limit and opens financial reporting on mobile"
   await page.getByRole("button", { name: "Financials" }).click();
   await expect(
     page.getByRole("heading", { name: "Financial reports" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Archives" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Historical ledger archive" }),
   ).toBeVisible();
   await page.setViewportSize({ width: 320, height: 760 });
   const dimensions = await page.evaluate(() => ({

@@ -14,6 +14,10 @@ import {
 } from "../content/events";
 import type { EventDefinition, EventEffect } from "../content/events";
 import { recordLedgerTransaction } from "./ledger";
+import {
+  appendAppliedRequestIds,
+  hasAppliedRequestId,
+} from "./workingCollections";
 import { hasFactionDisputeInDistrict } from "./territory";
 import { businessInventoryAccountId } from "./businesses";
 import { nextUint32 } from "./rng";
@@ -137,7 +141,9 @@ function resolveInvestigation(
       value: {
         ...state,
         revision: state.revision + 1,
-        appliedRequestIds: [...state.appliedRequestIds, command.requestId],
+        appliedRequestIds: appendAppliedRequestIds(state.appliedRequestIds, [
+          command.requestId,
+        ]),
         eventSystem: {
           ...state.eventSystem,
           investigations: state.eventSystem.investigations.map((i) =>
@@ -171,7 +177,9 @@ function resolveInvestigation(
     draft = {
       ...state,
       revision: state.revision + 1,
-      appliedRequestIds: [...state.appliedRequestIds, command.requestId],
+      appliedRequestIds: appendAppliedRequestIds(state.appliedRequestIds, [
+        command.requestId,
+      ]),
     };
   const amount =
     command.choice === "contest" ? 5 : command.choice === "cooperate" ? -3 : -5;
@@ -560,7 +568,7 @@ export function validateEventSystem(state: GameState): boolean {
           (choice) => choice.id === e.selectedChoiceId,
         )) ||
       (e.status === "cancelled" && e.selectedChoiceId !== null) ||
-      !state.appliedRequestIds.includes(e.settlementId)
+      !hasAppliedRequestId(state.appliedRequestIds, e.settlementId)
     )
       return false;
   }
@@ -673,7 +681,7 @@ function resolveEvent(
     choice = definition.choices[1];
   const resolvedChoiceId = choice.id;
   const settlementId = `settlement:${event.eventId}`;
-  if (state.appliedRequestIds.includes(settlementId))
+  if (hasAppliedRequestId(state.appliedRequestIds, settlementId))
     return failure(
       "DUPLICATE_REQUEST",
       "Event settlement has already been applied.",
@@ -733,7 +741,10 @@ function resolveEvent(
   } else
     draft = {
       ...draft,
-      appliedRequestIds: [...draft.appliedRequestIds, settlementId, requestId],
+      appliedRequestIds: appendAppliedRequestIds(draft.appliedRequestIds, [
+        settlementId,
+        requestId,
+      ]),
     };
   for (const effect of choice.effects) {
     if (effect.kind === "cash") continue;
@@ -1073,7 +1084,10 @@ function cancelMissingTarget(
       ...state,
       revision: state.revision + 1,
       nextId: state.nextId + 1,
-      appliedRequestIds: [...state.appliedRequestIds, requestId, settlementId],
+      appliedRequestIds: appendAppliedRequestIds(state.appliedRequestIds, [
+        requestId,
+        settlementId,
+      ]),
       eventSystem: {
         ...state.eventSystem,
         events: state.eventSystem.events.map((e) =>
@@ -1187,7 +1201,9 @@ function trimEvents(
 }
 function validRequest(state: GameState, id: string): boolean {
   return (
-    !!id.trim() && id.length <= 120 && !state.appliedRequestIds.includes(id)
+    !!id.trim() &&
+    id.length <= 120 &&
+    !hasAppliedRequestId(state.appliedRequestIds, id)
   );
 }
 function canAfford(

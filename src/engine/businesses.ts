@@ -8,6 +8,10 @@ import {
 import { DISTRICT_DEFINITIONS } from "../content/city";
 import { recordLedgerTransaction } from "./ledger";
 import {
+  appendAppliedRequestIds,
+  hasAppliedRequestId,
+} from "./workingCollections";
+import {
   BUSINESS_STORAGE_CAPACITY_UNITS,
   WORKER_CUSTOMERS_PER_HOUR,
 } from "../content/workforce";
@@ -64,7 +68,7 @@ function executeBusinessCommandAsOwner(
       "INVALID_REQUEST_ID",
       "Request ID must contain 1–120 characters.",
     );
-  if (state.appliedRequestIds.includes(command.requestId))
+  if (hasAppliedRequestId(state.appliedRequestIds, command.requestId))
     return failure("DUPLICATE_REQUEST", "Request ID has already been applied.");
   if (validateBusinessContent().length > 0)
     return failure("INVALID_BUSINESS", "Business content is invalid.");
@@ -1091,7 +1095,9 @@ function commitBusinessUpdate(
   const draft: GameState = {
     ...state,
     revision: state.revision + 1,
-    appliedRequestIds: [...state.appliedRequestIds, command.requestId],
+    appliedRequestIds: appendAppliedRequestIds(state.appliedRequestIds, [
+      command.requestId,
+    ]),
   };
   return updateBusiness(draft, business.businessId, changes);
 }

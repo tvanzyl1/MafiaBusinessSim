@@ -31,6 +31,7 @@ import { OrganizationApp } from "./OrganizationApp";
 import { ManagementApp, type ManagementAction } from "./ManagementApp";
 import { CampaignApp, RankingsApp } from "./CampaignApp";
 import { FinancialsApp } from "./FinancialsApp";
+import { ArchivesApp } from "./ArchivesApp";
 import { EMPLOYEE_DEFINITIONS } from "../content/workforce";
 import {
   EXPENSE_MULTIPLIER_BPS,
@@ -117,7 +118,7 @@ const apps = [
   { id: "campaign", label: "Campaign", icon: "✦", available: true },
   { id: "rankings", label: "Rankings", icon: "≡", available: true },
   { id: "financials", label: "Financials", icon: "¢", available: true },
-  { id: "archives", label: "Archives", icon: "▧" },
+  { id: "archives", label: "Archives", icon: "▧", available: true },
   { id: "settings", label: "Settings", icon: "⚙", available: true },
 ];
 
@@ -697,6 +698,8 @@ export function App() {
             />
           ) : route === "financials" ? (
             <FinancialsApp envelope={activeProfile} />
+          ) : route === "archives" ? (
+            <ArchivesApp envelope={activeProfile} />
           ) : route === "settings" ? (
             <section
               className="page-content"

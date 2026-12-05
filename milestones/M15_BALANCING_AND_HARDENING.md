@@ -1,6 +1,6 @@
 # M15 — Simulation balancing, performance and mobile
 
-Status: not started. Prerequisite: M14 accepted by owner.
+Status: implementation and automated verification complete; awaiting owner acceptance. Prerequisite M14 was accepted by owner.
 
 ## Read first
 

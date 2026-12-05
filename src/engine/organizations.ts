@@ -6,6 +6,10 @@ import {
   validateOrganizationContent,
 } from "../content/organizations";
 import { recordLedgerTransaction } from "./ledger";
+import {
+  appendAppliedRequestIds,
+  hasAppliedRequestId,
+} from "./workingCollections";
 import type {
   DomainError,
   GameState,
@@ -113,11 +117,13 @@ export function initializeFactionProperties(
   const postings: { accountId: string; deltaCents: number }[] = [];
   let totalPropertyValueCents = 0;
   const assetOpeningRequestId = "system.organization-property-assets";
-  const aggregateOpeningExists = state.appliedRequestIds.includes(
+  const aggregateOpeningExists = hasAppliedRequestId(
+    state.appliedRequestIds,
     assetOpeningRequestId,
   );
   const legacyOpeningsExist = ORGANIZATION_DEFINITIONS.every((definition) =>
-    state.appliedRequestIds.includes(
+    hasAppliedRequestId(
+      state.appliedRequestIds,
       "system.organization-property." + definition.id,
     ),
   );
@@ -694,7 +700,9 @@ function foundOrganization(
           balanceCents: 0,
         },
       },
-      appliedRequestIds: [...state.appliedRequestIds, command.requestId],
+      appliedRequestIds: appendAppliedRequestIds(state.appliedRequestIds, [
+        command.requestId,
+      ]),
       organizationState: {
         ...state.organizationState,
         organizations: [...state.organizationState.organizations, organization],
@@ -956,7 +964,9 @@ function commitWithoutLedger(
     value: {
       ...state,
       revision: state.revision + 1,
-      appliedRequestIds: [...state.appliedRequestIds, requestId],
+      appliedRequestIds: appendAppliedRequestIds(state.appliedRequestIds, [
+        requestId,
+      ]),
       organizationState,
     },
   };
@@ -1094,7 +1104,9 @@ function clampStanding(score: number): number {
 
 function validRequest(state: GameState, id: string): boolean {
   return (
-    !!id.trim() && id.length <= 120 && !state.appliedRequestIds.includes(id)
+    !!id.trim() &&
+    id.length <= 120 &&
+    !hasAppliedRequestId(state.appliedRequestIds, id)
   );
 }
 

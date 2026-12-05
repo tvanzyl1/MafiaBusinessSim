@@ -68,6 +68,26 @@ export type JournalTransaction = {
   postings: Posting[];
 };
 
+export type ArchivedLedgerMonth = {
+  monthIndex: number;
+  transactionCount: number;
+  transactionCountsByCause: Partial<
+    Record<JournalTransaction["cause"], number>
+  >;
+  postingTotals: Record<string, number>;
+  postingTotalsByCause: Partial<
+    Record<JournalTransaction["cause"], Record<string, number>>
+  >;
+};
+
+export type JournalArchive = {
+  archivedTransactionCount: number;
+  throughMinute: number;
+  openingBalances: Record<string, number>;
+  months: ArchivedLedgerMonth[];
+  pinnedTransactions: JournalTransaction[];
+};
+
 export type CreditTask = {
   id: string;
   dueMinute: number;
@@ -607,7 +627,7 @@ export type RealEstateState = {
 };
 
 export type GameState = {
-  stateVersion: 9 | 10 | 11 | 12;
+  stateVersion: 9 | 10 | 11 | 12 | 13;
   revision: number;
   clockMinute: number;
   playerId: string;
@@ -615,6 +635,7 @@ export type GameState = {
   nextId: number;
   accounts: Record<string, Account>;
   journal: JournalTransaction[];
+  journalArchive: JournalArchive;
   appliedRequestIds: string[];
   scheduledTasks: ScheduledTask[];
   personal: PersonalState;

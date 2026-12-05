@@ -12,6 +12,10 @@ import {
   EXTERNAL_DELIVERY_FEE_CENTS,
 } from "../content/workforce";
 import { recordLedgerTransaction } from "./ledger";
+import {
+  appendAppliedRequestIds,
+  hasAppliedRequestId,
+} from "./workingCollections";
 import { currentSupplyUnitPriceCents } from "./marketPricing";
 import { executeWorkforceCommand } from "./workforce";
 import type {
@@ -72,7 +76,7 @@ export function executeManagementCommand(
   if (
     !command.requestId.trim() ||
     command.requestId.length > 120 ||
-    state.appliedRequestIds.includes(command.requestId)
+    hasAppliedRequestId(state.appliedRequestIds, command.requestId)
   )
     return failure(
       "INVALID_REQUEST_ID",
@@ -94,7 +98,9 @@ export function executeManagementCommand(
       value: {
         ...state,
         revision: state.revision + 1,
-        appliedRequestIds: [...state.appliedRequestIds, command.requestId],
+        appliedRequestIds: appendAppliedRequestIds(state.appliedRequestIds, [
+          command.requestId,
+        ]),
         managementState: {
           ...state.managementState,
           exceptions: state.managementState.exceptions.map((exception) =>
@@ -171,7 +177,9 @@ export function executeManagementCommand(
     value: {
       ...state,
       revision: state.revision + 1,
-      appliedRequestIds: [...state.appliedRequestIds, command.requestId],
+      appliedRequestIds: appendAppliedRequestIds(state.appliedRequestIds, [
+        command.requestId,
+      ]),
       managementState: {
         ...state.managementState,
         policies: [

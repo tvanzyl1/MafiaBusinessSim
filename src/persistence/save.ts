@@ -20,12 +20,12 @@ import { initializeManagement } from "../engine/management";
 import { initializeCampaign } from "../engine/campaign";
 
 export const SAVE_FORMAT = "neon-syndicate-save";
-export const CURRENT_SCHEMA_VERSION = 12;
+export const CURRENT_SCHEMA_VERSION = 13;
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 
 export type SaveEnvelope = {
   format: typeof SAVE_FORMAT;
-  schemaVersion: 12;
+  schemaVersion: 13;
   contentVersion: string;
   gameVersion: string;
   buildId: string;
@@ -55,7 +55,7 @@ export function createEnvelope(input: {
   const envelope: SaveEnvelope = {
     format: SAVE_FORMAT,
     schemaVersion: CURRENT_SCHEMA_VERSION,
-    contentVersion: input.contentVersion ?? "12",
+    contentVersion: input.contentVersion ?? "13",
     gameVersion: __APP_VERSION__,
     buildId: __BUILD_ID__,
     profileId: input.profileId,
@@ -263,10 +263,24 @@ function migrateEnvelope(record: Record<string, unknown>): DecodeResult {
       migrated: false,
     });
   if (record.schemaVersion === 8 && record.format === SAVE_FORMAT)
-    return migrateV11ToV12(
-      migrateV10ToV11(
-        migrateV9ToV10(
-          migrateV8ToV9({
+    return migrateV12ToV13(
+      migrateV11ToV12(
+        migrateV10ToV11(
+          migrateV9ToV10(
+            migrateV8ToV9({
+              ok: true,
+              value: record as unknown as SaveEnvelope,
+              migrated: false,
+            }),
+          ),
+        ),
+      ),
+    );
+  if (record.schemaVersion === 9 && record.format === SAVE_FORMAT)
+    return migrateV12ToV13(
+      migrateV11ToV12(
+        migrateV10ToV11(
+          migrateV9ToV10({
             ok: true,
             value: record as unknown as SaveEnvelope,
             migrated: false,
@@ -274,26 +288,26 @@ function migrateEnvelope(record: Record<string, unknown>): DecodeResult {
         ),
       ),
     );
-  if (record.schemaVersion === 9 && record.format === SAVE_FORMAT)
-    return migrateV11ToV12(
-      migrateV10ToV11(
-        migrateV9ToV10({
+  if (record.schemaVersion === 10 && record.format === SAVE_FORMAT)
+    return migrateV12ToV13(
+      migrateV11ToV12(
+        migrateV10ToV11({
           ok: true,
           value: record as unknown as SaveEnvelope,
           migrated: false,
         }),
       ),
     );
-  if (record.schemaVersion === 10 && record.format === SAVE_FORMAT)
-    return migrateV11ToV12(
-      migrateV10ToV11({
+  if (record.schemaVersion === 11 && record.format === SAVE_FORMAT)
+    return migrateV12ToV13(
+      migrateV11ToV12({
         ok: true,
         value: record as unknown as SaveEnvelope,
         migrated: false,
       }),
     );
-  if (record.schemaVersion === 11 && record.format === SAVE_FORMAT)
-    return migrateV11ToV12({
+  if (record.schemaVersion === 12 && record.format === SAVE_FORMAT)
+    return migrateV12ToV13({
       ok: true,
       value: record as unknown as SaveEnvelope,
       migrated: false,
@@ -514,7 +528,9 @@ function migrateV7ToV8(previous: DecodeResult): DecodeResult {
 }
 
 function migrateToV12(previous: DecodeResult): DecodeResult {
-  return migrateV11ToV12(migrateV10ToV11(migrateToV10(previous)));
+  return migrateV12ToV13(
+    migrateV11ToV12(migrateV10ToV11(migrateToV10(previous))),
+  );
 }
 
 function migrateToV10(previous: DecodeResult): DecodeResult {
@@ -709,15 +725,46 @@ function migrateV11ToV12(previous: DecodeResult): DecodeResult {
     },
     loanState: { loans: [], nextLoanNumber: 1 },
   } as unknown as GameState;
-  const validation = validateState(gameState);
-  if (!validation.ok)
-    return { ok: false, error: "M13 save cannot safely initialize M14 state." };
   return {
     ok: true,
     value: {
       ...record,
       schemaVersion: 12,
       contentVersion: "12",
+      gameState,
+    } as unknown as SaveEnvelope,
+    migrated: true,
+  };
+}
+
+function migrateV12ToV13(previous: DecodeResult): DecodeResult {
+  if (!previous.ok) return previous;
+  const record = previous.value as unknown as Record<string, unknown>;
+  if (!isRecord(record.gameState) || record.gameState.stateVersion !== 12)
+    return { ok: false, error: "M14 game state cannot migrate to M15." };
+  const gameState = {
+    ...record.gameState,
+    stateVersion: 13,
+    journalArchive: {
+      archivedTransactionCount: 0,
+      throughMinute: 0,
+      openingBalances: {},
+      months: [],
+      pinnedTransactions: [],
+    },
+  } as unknown as GameState;
+  const validation = validateState(gameState);
+  if (!validation.ok)
+    return {
+      ok: false,
+      error: "M14 save cannot safely initialize M15 archives.",
+    };
+  return {
+    ok: true,
+    value: {
+      ...record,
+      schemaVersion: 13,
+      contentVersion: "13",
       gameState,
     } as unknown as SaveEnvelope,
     migrated: true,

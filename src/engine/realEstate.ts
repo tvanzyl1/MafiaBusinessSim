@@ -7,6 +7,7 @@ import {
   PROPERTY_RESALE_BPS,
 } from "../content/city";
 import { recordLedgerTransaction } from "./ledger";
+import { hasAppliedRequestId } from "./workingCollections";
 import { currentPropertyPriceCents } from "./marketPricing";
 import { closeBusinessesForLeaseEnd } from "./businesses";
 import { propertyDefinitionForState } from "./propertyCatalog";
@@ -95,7 +96,7 @@ export function executePropertyCommand(
       "INVALID_REQUEST_ID",
       "Request ID must contain 1–120 characters.",
     );
-  if (state.appliedRequestIds.includes(command.requestId))
+  if (hasAppliedRequestId(state.appliedRequestIds, command.requestId))
     return failure("DUPLICATE_REQUEST", "Request ID has already been applied.");
   if (command.type === "buyProperty") return buyProperty(state, command);
   if (command.type === "sellProperty") return sellProperty(state, command);
@@ -113,7 +114,7 @@ export function executeFactionPropertyPurchase(
       "INVALID_REQUEST_ID",
       "Request ID must contain 1–120 characters.",
     );
-  if (state.appliedRequestIds.includes(command.requestId))
+  if (hasAppliedRequestId(state.appliedRequestIds, command.requestId))
     return failure("DUPLICATE_REQUEST", "Request ID has already been applied.");
   return buyProperty(state, command, organizationId);
 }

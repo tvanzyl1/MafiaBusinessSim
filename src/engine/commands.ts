@@ -26,6 +26,11 @@ import { settleDevelopmentCompletionTask } from "./development";
 import { settleManagementReviewTask } from "./management";
 import { settleCampaignReviewTask } from "./campaign";
 import { settleLoanInstallmentTask } from "./loans";
+import {
+  appendAppliedRequestIds,
+  appendJournalTransaction,
+  hasAppliedRequestId,
+} from "./workingCollections";
 
 type MutationResult = Result<GameState>;
 
@@ -113,7 +118,9 @@ export function scheduleCredit(
       ...state,
       revision: state.revision + 1,
       nextId: state.nextId + 1,
-      appliedRequestIds: [...state.appliedRequestIds, command.requestId],
+      appliedRequestIds: appendAppliedRequestIds(state.appliedRequestIds, [
+        command.requestId,
+      ]),
       scheduledTasks: [
         ...state.scheduledTasks,
         {
@@ -314,8 +321,11 @@ function commit(
       revision: state.revision + 1,
       nextId: state.nextId + 1,
       accounts,
-      journal: [...state.journal, transaction],
-      appliedRequestIds: [...state.appliedRequestIds, ...requestIds],
+      journal: appendJournalTransaction(state.journal, transaction),
+      appliedRequestIds: appendAppliedRequestIds(
+        state.appliedRequestIds,
+        requestIds,
+      ),
     },
   };
 }
@@ -332,7 +342,7 @@ function validateRequest(
         message: "Request ID must contain 1–120 characters.",
       },
     };
-  if (state.appliedRequestIds.includes(requestId))
+  if (hasAppliedRequestId(state.appliedRequestIds, requestId))
     return {
       ok: false,
       error: {

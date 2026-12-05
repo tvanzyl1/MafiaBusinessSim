@@ -1,17 +1,17 @@
 # Development status
 
-Status: M14 implementation in progress.
-Active milestone: M14. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13.
+Status: M15 implementation and automated verification complete; awaiting owner acceptance.
+Active milestone: M15. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14.
 
 | Item                                   | Status                                                                                                                                                                                                       |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Game concept and confirmed decisions   | Documented                                                                                                                                                                                                   |
-| Provisional tuning and design defaults | Documented; not playtested                                                                                                                                                                                   |
+| Provisional tuning and design defaults | Documented; M15 simulation review recorded below; balance remains provisional                                                                                                                              |
 | Repository/tooling                     | Implemented: Node 24 pin, npm lockfile, strict TypeScript, React/Vite/Zustand, lint/format and test scripts                                                                                                  |
 | Simulation and UI                      | M01 deterministic engine; M04 personal economy; M05 city/property market; M06 businesses; M07 crew/logistics; M08 events and police pressure; M09 organizations; M10 rival economies and competitive markets; M11 territory and development; M12 managers and automation; M13 campaign and achievements; M14 catalogue, loans and financial reporting |
-| Saves/migrations                       | M02 local versioned slots; schema 1→2 through M08 schema 5→6, M09 schema 6→7, M10 schema 7→8, M11 schema 8→9, M12 schema 9→10, M13 schema 10→11 and M14 schema 11→12                                                                     |
+| Saves/migrations                       | M02 local versioned slots; migrations through M14 schema 11→12 and M15 schema 12→13; detailed ledger retention and monthly archive summaries                                                                 |
 | CI and deployment                      | CI validation; manual Pages workflow deploys validated `dist` through the `github-pages` environment                                                                                                           |
-| Automated tests                        | M14 `npm run validate` passed: 98 unit/UI, 24 integration/persistence, 1 simulation and 13 E2E tests, plus lint, format, typecheck, production build and deployment artifact check                              |
+| Automated tests                        | M15 `npm run validate` passed: 98 unit/UI, 25 integration/persistence, 1 simulation and 13 E2E tests, plus lint, format, typecheck, production build and deployment artifact check; full seeded simulation and coverage also passed |
 
 ## M12 acceptance — 2026-12-05
 
@@ -62,7 +62,33 @@ Limitations: business fit-out prices, truck pricing/capacity, and upgrade cost/c
 
 Acceptance checklist: added content validates with no broken references; loan principal, interest, arrears, repayments and ledger reconcile; negative and boundary loan cases are covered; bar trades overnight; truck upgrade posts an asset cost and is one-time; schema 11 migration preserves existing state. Full automated validation passed, including the M14 E2E loan/report flow at 320 px. Manual desktop/mobile smoke remains unverified.
 
-Handoff: M14 implementation and automated validation are complete; awaiting owner acceptance. Next milestone: M15 only after owner acceptance.
+Handoff: M14 implementation and automated validation are complete and accepted by the owner on 2026-12-05.
+
+## M14 acceptance — 2026-12-05
+
+Owner accepted M14 and authorized progression to M15.
+
+## M15 scope — 2026-12-05
+
+Owner authorized progression to M15. Scope is simulation balancing, performance measurement, save retention/quota hardening, and responsive/mobile verification. No new features or unapproved confirmed design changes.
+
+## M15 implementation handoff — 2026-12-05
+
+Improved deterministic engine performance by cloning journal and request-ID working collections once per command/tick and using copy-on-write helpers for standalone operations. Added schema 13 with detailed ledger retention for 30 game days, monthly summaries by account and cause, archived account opening balances and transaction counts, pinned campaign/loan references, and a bounded recent request-ID cache. Added schema 12→13 migration, validation/reconciliation of archived totals, and an accessible Archives view. P33 records these retention defaults as proposed; they have not been promoted to confirmed decisions.
+
+The 100 seeded 30-day strategy audit completed with zero invariant failures: median cash 600 cents, p10 0, p90 2,141,416 cents, median arrears 54,000 cents, median save 1,235,105 bytes, p90 save 1,242,739 bytes, and ten expected strategy command refusals. Long-horizon scenarios completed with zero invariant failures: 365 days (Standard starter job) in 2.75–4.03 seconds, 1,219,265-byte save; 1,000 days (Ruthless credit and bicycle) in 0.74–1.11 seconds, 1,170,553-byte save; 3,650 days (Hardcore inactive) in 2.46–2.55 seconds, 1,323,032-byte save. Timing varied between repeated local runs; state sizes and canonical state hashes were stable. The 3,650-day scenario retained 2,675 detailed journal entries, archived older entries, and successfully serialized, exported, and decoded the save below the 5 MiB import limit. Identical seeded replay produced the same canonical state hash.
+
+Before journal batching and archiving, measured 365-day simulation took 24.16 seconds and serialized to 12,842,108 bytes; the 1,000-day run took 162.59 seconds and serialized to 32,693,847 bytes. A 3,650-day state reached 115,166,282 bytes and 329,728 journal entries before archival. The final 3,650-day state is 1,323,032 bytes, about 1.15% of that prior size. The 365-day strategy now includes daily fallback work; the 1,000-day comparison uses the same credit-and-bicycle strategy. The balance comparison held Standard difficulty and the $25/15-minute fallback job constant: one shift/day ended with $8,900 arrears; two shifts/day ended with zero arrears against $50 daily housing/living costs. That supports keeping the hourly reward and treating one shift/day as underemployment; no provisional economic price or reward values were changed. Other provisional M13/M14 tuning values remain subject to owner review; these scenarios do not replace human playtesting.
+
+Actual checks on Windows x64 with Node v26.14.0 (processor and memory queries were denied by the environment):
+
+- `npm run validate` — exit 0: lint, format, strict typecheck, 98 unit/UI tests, 25 integration/persistence tests, 1 deterministic simulation, production build, deployment artifact check, and 13 Playwright E2E tests.
+- `npm run test:simulation:full` — exit 0: 100 seeded strategy runs; 365-, 1,000- and 3,650-day scenarios; save import/export quota stress; deterministic replay.
+- `npm run test:coverage` — exit 0: 72.34% statements, 67.57% branches, 75.78% functions, 74.78% lines.
+- Coverage exposed a territory test that assumed all transaction detail remained in the journal; updated it to reconcile archived and retained cause totals without weakening the invariant.
+- Playwright exercised Archives at 320 px and found no horizontal overflow. Headless browser checks are viewport emulation; manual desktop browser and physical mobile-device checks were not performed. Production build succeeds with a 555.98 kB JavaScript chunk warning. Pages was not dispatched; no public deployment, commit, or push occurred.
+
+Known tradeoff: a standalone request ID can be reused after it ages out of the recent cache. `system.*` IDs and durable settlement references remain retained. This behavior is disclosed in proposed P33 and needs owner review. M15 implementation and automated checks are complete; stop here for owner acceptance before M16.
 
 ## M10 acceptance — 2026-12-05
 

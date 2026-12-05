@@ -21,10 +21,12 @@ import { isDevelopmentProperty } from "./territory";
 import { validateManagementState } from "./management";
 import { validateCampaignState } from "./campaign";
 import { validateLoanState } from "./loans";
+import { hasAppliedRequestId } from "./workingCollections";
+import type { JournalTransaction } from "./types";
 
 export function validateState(state: GameState): Result<true> {
   if (
-    state.stateVersion !== 12 ||
+    state.stateVersion !== 13 ||
     !Number.isSafeInteger(state.revision) ||
     state.revision < 0 ||
     !Number.isSafeInteger(state.clockMinute) ||
@@ -84,6 +86,11 @@ export function validateState(state: GameState): Result<true> {
       "Event, heat or investigation state is invalid.",
     );
 
+  if (!validateJournalArchive(state))
+    return invalid(
+      "INVALID_AMOUNT",
+      "Archived journal summaries do not reconcile.",
+    );
   const balances = new Map<string, number>();
   for (const [accountId, account] of Object.entries(state.accounts)) {
     if (
@@ -92,7 +99,10 @@ export function validateState(state: GameState): Result<true> {
       !Number.isSafeInteger(account.balanceCents)
     )
       return invalid("INVALID_AMOUNT", `Account ${accountId} is invalid.`);
-    balances.set(accountId, 0);
+    balances.set(
+      accountId,
+      state.journalArchive.openingBalances[accountId] ?? 0,
+    );
   }
   if (!validateOrganizationState(state))
     return invalid(
@@ -121,6 +131,13 @@ export function validateState(state: GameState): Result<true> {
     );
 
   const transactionIds = new Set<string>();
+  for (const transaction of state.journalArchive.pinnedTransactions) {
+    if (!validateArchivedTransaction(state, transaction, transactionIds))
+      return invalid(
+        "INVALID_AMOUNT",
+        "Pinned archive transaction is invalid.",
+      );
+  }
   for (const transaction of state.journal) {
     if (
       transactionIds.has(transaction.id) ||
@@ -270,6 +287,145 @@ export function validateState(state: GameState): Result<true> {
       "Active personal operation has no completion task.",
     );
   return { ok: true, value: true };
+}
+
+function validateJournalArchive(state: GameState): boolean {
+  const archive = state.journalArchive;
+  if (
+    !archive ||
+    !Number.isSafeInteger(archive.archivedTransactionCount) ||
+    archive.archivedTransactionCount < 0 ||
+    !Number.isSafeInteger(archive.throughMinute) ||
+    archive.throughMinute < 0 ||
+    !Array.isArray(archive.months) ||
+    !Array.isArray(archive.pinnedTransactions) ||
+    !archive.openingBalances ||
+    typeof archive.openingBalances !== "object"
+  )
+    return false;
+  const accountTotals: Record<string, number> = {};
+  let transactionCount = 0;
+  let previousMonth = -1;
+  for (const month of archive.months) {
+    if (
+      !Number.isSafeInteger(month.monthIndex) ||
+      month.monthIndex <= previousMonth ||
+      !Number.isSafeInteger(month.transactionCount) ||
+      month.transactionCount <= 0 ||
+      !month.transactionCountsByCause ||
+      !month.postingTotals ||
+      !month.postingTotalsByCause
+    )
+      return false;
+    previousMonth = month.monthIndex;
+    transactionCount += month.transactionCount;
+    if (!Number.isSafeInteger(transactionCount)) return false;
+    if (!validBalancedTotals(month.postingTotals)) return false;
+    for (const [accountId, amount] of Object.entries(month.postingTotals)) {
+      if (!addToTotals(accountTotals, accountId, amount)) return false;
+    }
+    let causeCount = 0;
+    const causeTotals: Record<string, number> = {};
+    for (const [cause, count] of Object.entries(
+      month.transactionCountsByCause,
+    )) {
+      if (!cause || !Number.isSafeInteger(count) || count <= 0) return false;
+      causeCount += count;
+      if (!Number.isSafeInteger(causeCount)) return false;
+      const postings =
+        month.postingTotalsByCause[cause as JournalTransaction["cause"]];
+      if (!postings || !validBalancedTotals(postings)) return false;
+      for (const [accountId, amount] of Object.entries(postings)) {
+        if (!addToTotals(causeTotals, accountId, amount)) return false;
+      }
+    }
+    if (
+      causeCount !== month.transactionCount ||
+      Object.keys(month.postingTotalsByCause).some(
+        (cause) => !(cause in month.transactionCountsByCause),
+      ) ||
+      !sameTotals(causeTotals, month.postingTotals)
+    )
+      return false;
+  }
+  if (transactionCount !== archive.archivedTransactionCount) return false;
+  for (const [accountId, amount] of Object.entries(archive.openingBalances)) {
+    if (!accountId || !Number.isSafeInteger(amount)) return false;
+  }
+  if (!sameTotals(accountTotals, archive.openingBalances)) return false;
+  const openingTotal = Object.values(archive.openingBalances).reduce(
+    (sum, amount) => sum + amount,
+    0,
+  );
+  if (!Number.isSafeInteger(openingTotal) || openingTotal !== 0) return false;
+  if (archive.archivedTransactionCount === 0)
+    return (
+      archive.throughMinute === 0 &&
+      archive.months.length === 0 &&
+      archive.pinnedTransactions.length === 0 &&
+      Object.keys(archive.openingBalances).length === 0
+    );
+  return archive.throughMinute < state.clockMinute;
+}
+
+function validateArchivedTransaction(
+  state: GameState,
+  transaction: JournalTransaction,
+  transactionIds: Set<string>,
+): boolean {
+  if (
+    transactionIds.has(transaction.id) ||
+    !transaction.id.trim() ||
+    !Number.isSafeInteger(transaction.minute) ||
+    transaction.minute < 0 ||
+    transaction.minute > state.journalArchive.throughMinute ||
+    !transaction.requestId ||
+    !Array.isArray(transaction.postings) ||
+    transaction.postings.length < 2
+  )
+    return false;
+  transactionIds.add(transaction.id);
+  let total = 0;
+  for (const posting of transaction.postings) {
+    if (
+      !state.accounts[posting.accountId] ||
+      !Number.isSafeInteger(posting.deltaCents)
+    )
+      return false;
+    total += posting.deltaCents;
+    if (!Number.isSafeInteger(total)) return false;
+  }
+  return total === 0;
+}
+
+function validBalancedTotals(totals: Record<string, number>): boolean {
+  if (!totals || typeof totals !== "object") return false;
+  let sum = 0;
+  for (const [accountId, amount] of Object.entries(totals)) {
+    if (!accountId || !Number.isSafeInteger(amount)) return false;
+    sum += amount;
+    if (!Number.isSafeInteger(sum)) return false;
+  }
+  return sum === 0;
+}
+
+function addToTotals(
+  totals: Record<string, number>,
+  accountId: string,
+  amount: number,
+): boolean {
+  const next = (totals[accountId] ?? 0) + amount;
+  if (!Number.isSafeInteger(next)) return false;
+  totals[accountId] = next;
+  return true;
+}
+
+function sameTotals(
+  left: Record<string, number>,
+  right: Record<string, number>,
+): boolean {
+  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+  return [...keys].every((key) => (left[key] ?? 0) === (right[key] ?? 0));
 }
 
 function validateRealEstateState(state: GameState): boolean {
@@ -503,7 +659,10 @@ function validatePersonalState(state: GameState): boolean {
       (operation.status === "active" && operation.settlementId !== null) ||
       (operation.status === "completed" &&
         (operation.settlementId !== `settlement:${operation.operationId}` ||
-          !state.appliedRequestIds.includes(operation.settlementId)))
+          !hasAppliedRequestId(
+            state.appliedRequestIds,
+            operation.settlementId,
+          )))
     )
       return false;
     if (operation.status === "active") activeOperations += 1;

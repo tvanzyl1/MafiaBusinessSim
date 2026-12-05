@@ -1,4 +1,6 @@
 import { recordLedgerTransaction } from "./ledger";
+import { hasAppliedRequestId } from "./workingCollections";
+import { findArchivedTransaction } from "./journalArchive";
 import type {
   GameState,
   LoanCommand,
@@ -24,7 +26,7 @@ export function executeLoanCommand(
 ): Result<GameState> {
   if (!validRequestId(command.requestId))
     return failure("INVALID_REQUEST_ID", "Request ID is invalid.");
-  if (state.appliedRequestIds.includes(command.requestId))
+  if (hasAppliedRequestId(state.appliedRequestIds, command.requestId))
     return failure("DUPLICATE_REQUEST", "Request ID has already been applied.");
   return command.type === "takeLoan"
     ? takeLoan(state, command)
@@ -265,8 +267,9 @@ export function validateLoanState(state: GameState): boolean {
   let arrearsCents = 0;
   const expectedTasks = new Map<string, LoanInstance>();
   for (const loan of loanState.loans) {
-    const transaction = state.journal.find(
-      (entry) => entry.id === loan.disbursementTransactionId,
+    const transaction = findArchivedTransaction(
+      state,
+      loan.disbursementTransactionId,
     );
     if (
       ids.has(loan.loanId) ||
@@ -287,7 +290,7 @@ export function validateLoanState(state: GameState): boolean {
       loan.startedMinute > state.clockMinute ||
       !transaction ||
       transaction.cause !== "loan_disbursement" ||
-      !state.appliedRequestIds.includes(transaction.requestId) ||
+      !hasAppliedRequestId(state.appliedRequestIds, transaction.requestId) ||
       !transaction.postings.some(
         (posting) =>
           posting.accountId === CASH_ACCOUNT &&

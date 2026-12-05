@@ -195,11 +195,18 @@ describe("M11 territory and finite development", () => {
     expect(year.value.territoryState.minorFactions.length).toBeLessThanOrEqual(
       MAX_MINOR_FACTIONS,
     );
-    expect(
-      year.value.journal.filter(
-        (transaction) => transaction.cause === "minor_faction_capitalization",
-      ).length,
-    ).toBe(year.value.territoryState.minorFactions.length);
+    const archivedCapitalizations = year.value.journalArchive.months.reduce(
+      (total, month) =>
+        total +
+        (month.transactionCountsByCause.minor_faction_capitalization ?? 0),
+      0,
+    );
+    const retainedCapitalizations = year.value.journal.filter(
+      (transaction) => transaction.cause === "minor_faction_capitalization",
+    ).length;
+    expect(archivedCapitalizations + retainedCapitalizations).toBe(
+      year.value.territoryState.minorFactions.length,
+    );
     expect(validateState(year.value).ok).toBe(true);
     const minor = year.value.territoryState.minorFactions.find(
       (entry) => entry.status === "active",

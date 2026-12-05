@@ -30,6 +30,11 @@ import { executeManagementCommand } from "./management";
 import { evaluateCampaign } from "./campaign";
 import { executeLoanCommand } from "./loans";
 import { validateState } from "./validate";
+import { compactJournalArchive } from "./journalArchive";
+import {
+  createWorkingCollections,
+  releaseWorkingCollections,
+} from "./workingCollections";
 import type {
   GameState,
   Result,
@@ -62,33 +67,41 @@ export type Command =
 export function execute(state: GameState, command: Command): Result<GameState> {
   const current = validateState(state);
   if (!current.ok) return current;
-  const result =
-    command.type === "transfer"
-      ? transfer(state, command)
-      : command.type === "scheduleCredit"
-        ? scheduleCredit(state, command)
-        : isLoanCommand(command)
-          ? executeLoanCommand(state, command)
-          : isDevelopmentCommand(command)
-            ? executeDevelopmentCommand(state, command)
-            : isManagementCommand(command)
-              ? executeManagementCommand(state, command)
-              : isPropertyCommand(command)
-                ? executePropertyCommand(state, command)
-                : isBusinessCommand(command)
-                  ? executeBusinessCommand(state, command)
-                  : isWorkforceCommand(command)
-                    ? executeWorkforceCommand(state, command)
-                    : isEventCommand(command)
-                      ? executeEventCommand(state, command)
-                      : isOrganizationCommand(command)
-                        ? executeOrganizationCommand(state, command)
-                        : executePersonalCommand(state, command);
-  if (!result.ok) return result;
-  const campaign = evaluateCampaign(result.value, true);
-  if (!campaign.ok) return { ok: false, error: campaign.error };
-  const valid = validateState(campaign.value);
-  return valid.ok ? campaign : { ok: false, error: valid.error };
+  const collections = createWorkingCollections(state);
+  try {
+    const draft = { ...state, ...collections };
+    const result =
+      command.type === "transfer"
+        ? transfer(draft, command)
+        : command.type === "scheduleCredit"
+          ? scheduleCredit(draft, command)
+          : isLoanCommand(command)
+            ? executeLoanCommand(draft, command)
+            : isDevelopmentCommand(command)
+              ? executeDevelopmentCommand(draft, command)
+              : isManagementCommand(command)
+                ? executeManagementCommand(draft, command)
+                : isPropertyCommand(command)
+                  ? executePropertyCommand(draft, command)
+                  : isBusinessCommand(command)
+                    ? executeBusinessCommand(draft, command)
+                    : isWorkforceCommand(command)
+                      ? executeWorkforceCommand(draft, command)
+                      : isEventCommand(command)
+                        ? executeEventCommand(draft, command)
+                        : isOrganizationCommand(command)
+                          ? executeOrganizationCommand(draft, command)
+                          : executePersonalCommand(draft, command);
+    if (!result.ok) return result;
+    const campaign = evaluateCampaign(result.value, true);
+    if (!campaign.ok) return { ok: false, error: campaign.error };
+    const compacted = compactJournalArchive(campaign.value);
+    if (!compacted.ok) return compacted;
+    const valid = validateState(compacted.value);
+    return valid.ok ? compacted : { ok: false, error: valid.error };
+  } finally {
+    releaseWorkingCollections(collections);
+  }
 }
 
 function isLoanCommand(command: Command): command is LoanCommand {
@@ -121,12 +134,20 @@ export function advance(
 ): Result<GameState> {
   const current = validateState(state);
   if (!current.ok) return current;
-  const result = advanceTime(state, targetMinute, options);
-  if (!result.ok) return result;
-  const campaign = evaluateCampaign(result.value, true);
-  if (!campaign.ok) return { ok: false, error: campaign.error };
-  const valid = validateState(campaign.value);
-  return valid.ok ? campaign : { ok: false, error: valid.error };
+  const collections = createWorkingCollections(state);
+  try {
+    const draft = { ...state, ...collections };
+    const result = advanceTime(draft, targetMinute, options);
+    if (!result.ok) return result;
+    const campaign = evaluateCampaign(result.value, true);
+    if (!campaign.ok) return { ok: false, error: campaign.error };
+    const compacted = compactJournalArchive(campaign.value);
+    if (!compacted.ok) return compacted;
+    const valid = validateState(compacted.value);
+    return valid.ok ? compacted : { ok: false, error: valid.error };
+  } finally {
+    releaseWorkingCollections(collections);
+  }
 }
 
 function isEventCommand(command: Command): command is EventCommand {
