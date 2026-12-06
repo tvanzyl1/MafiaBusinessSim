@@ -1,8 +1,16 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { App } from "../../src/ui/App";
 import { useAppStore } from "../../src/store/appStore";
+import { EVENT_DEFINITIONS } from "../../src/content/events";
+import { PROPERTY_DEFINITIONS } from "../../src/content/city";
 
 function makeLocks() {
   return {
@@ -47,6 +55,27 @@ describe("VICE-NET profiles and shell", () => {
     expect(screen.getByText("Ruthless")).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "Current campaign goal" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "City desk" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Needs attention" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Cash outlook" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "First steps" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Contacts" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText("All clear. Nothing needs a response right now."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Scheduled payments · next 24 game hours"),
     ).toBeInTheDocument();
     await user.click(
       screen.getByRole("button", { name: "View campaign goals" }),
@@ -142,6 +171,147 @@ describe("VICE-NET profiles and shell", () => {
       await screen.findByRole("heading", { name: "Join a major faction" }),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument();
+  });
+
+  it("hides the starter checklist after all first steps are complete", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(
+      screen.getByLabelText("Profile name"),
+      "Established Player",
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Create local profile" }),
+    );
+    await screen.findByRole("heading", {
+      name: "Welcome back, Established Player",
+    });
+
+    const profile = useAppStore.getState().activeProfile;
+    if (!profile) throw new Error("New profile was not activated.");
+    const eventDefinition = EVENT_DEFINITIONS[0]!;
+    const developmentProperty = PROPERTY_DEFINITIONS.find(
+      (property) =>
+        property.propertyTypeId === "property-type.development-site",
+    );
+    if (!developmentProperty)
+      throw new Error("Development-site fixture is missing.");
+    act(() =>
+      useAppStore.setState({
+        activeProfile: {
+          ...profile,
+          gameState: {
+            ...profile.gameState,
+            realEstate: {
+              ...profile.gameState.realEstate,
+              properties: profile.gameState.realEstate.properties.map(
+                (property) =>
+                  property.propertyId === developmentProperty.id
+                    ? { ...property, ownerId: profile.gameState.playerId }
+                    : property,
+              ),
+            },
+            territoryState: {
+              ...profile.gameState.territoryState,
+              developmentProjects: [
+                {
+                  propertyId: developmentProperty.id,
+                  ownerId: profile.gameState.playerId,
+                  startedMinute: 0,
+                  dueMinute: 1_440,
+                  costCents: 100_000,
+                  status: "building",
+                  settlementId: null,
+                },
+              ],
+            },
+            eventSystem: {
+              ...profile.gameState.eventSystem,
+              events: [
+                {
+                  eventId: "dashboard-pending-message",
+                  definitionId: eventDefinition.id,
+                  targetType: eventDefinition.targetType,
+                  targetId: profile.gameState.playerId,
+                  createdMinute: 0,
+                  dueMinute: 120,
+                  status: "pending",
+                  selectedChoiceId: null,
+                  settlementId: null,
+                  chainDepth: 0,
+                  deferredOffline: false,
+                },
+              ],
+            },
+            personal: {
+              ...profile.gameState.personal,
+              operations: [
+                {
+                  operationId: "completed-first-job",
+                  jobDefinitionId: "job.wash-vehicles",
+                  startedMinute: 0,
+                  dueMinute: 15,
+                  rewardCents: 2_500,
+                  status: "completed",
+                  settlementId: "settlement:first-job",
+                },
+              ],
+              vehicles: [
+                {
+                  vehicleId: "first-vehicle",
+                  definitionId: "vehicle.bicycle",
+                  purchasedMinute: 0,
+                  cargoCapacityUnits: 1,
+                  upgradeLevel: 0,
+                  condition: 100,
+                  assignedOperationId: null,
+                },
+              ],
+              contacts: [
+                ...profile.gameState.personal.contacts,
+                {
+                  id: "contact-second",
+                  name: "Second Contact",
+                  role: "Dispatcher",
+                  metMinute: 0,
+                },
+                {
+                  id: "contact-third",
+                  name: "Third Contact",
+                  role: "Supplier",
+                  metMinute: 0,
+                },
+              ],
+            },
+          },
+        },
+      }),
+    );
+
+    expect(screen.queryByRole("heading", { name: "First steps" })).toBeNull();
+    expect(
+      screen.getByRole("heading", { name: "Current campaign goal" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Contacts" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Property development" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(developmentProperty.name)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Open Properties" }));
+    expect(
+      await screen.findByRole("heading", { name: "Property exchange" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Dashboard" }));
+    await user.click(
+      screen.getByRole("button", {
+        name: `Open Messages for ${eventDefinition.headline}`,
+      }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Decision inbox" }),
+    ).toBeInTheDocument();
   });
 
   it("takes a bounded bank loan and opens the financial report", async () => {

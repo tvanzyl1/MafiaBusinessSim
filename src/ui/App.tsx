@@ -1,11 +1,20 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { exportProfile, prepareImport } from "../persistence/profiles";
 import { nextProfileId } from "../application/profileManager";
+import {
+  getDashboardAttentionItems,
+  getDashboardCashOutlook,
+  getPlayerDevelopmentProjects,
+  visibleDashboardAttentionItems,
+} from "../application/dashboard";
 import { LocalStoragePort } from "../persistence/storage";
 import type { SaveEnvelope } from "../persistence/save";
 import { useAppStore } from "../store/appStore";
 import { FALLBACK_OFFER_ID } from "../engine/personal";
-import { getCampaignDashboardData } from "../engine";
+import {
+  getCampaignDashboardData,
+  getDailyExpenseAmountCents,
+} from "../engine";
 import {
   LOAN_APR_BPS,
   LOAN_INSTALLMENT_COUNT,
@@ -40,7 +49,6 @@ import {
 } from "./navigationBadges";
 import { EMPLOYEE_DEFINITIONS } from "../content/workforce";
 import {
-  EXPENSE_MULTIPLIER_BPS,
   CONTACT_DEFINITIONS,
   HOUSING_DEFINITIONS,
   JOB_DEFINITIONS,
@@ -644,6 +652,7 @@ export function App() {
             <Dashboard
               envelope={activeProfile}
               onOpenCampaign={() => setRoute("campaign")}
+              onNavigate={setRoute}
             />
           ) : route === "city-map" ? (
             <CityMap
@@ -841,9 +850,11 @@ export function App() {
 function Dashboard({
   envelope,
   onOpenCampaign,
+  onNavigate,
 }: {
   envelope: SaveEnvelope;
   onOpenCampaign: () => void;
+  onNavigate: (route: string) => void;
 }) {
   const clockMinute = envelope.gameState.clockMinute;
   const wallMinute = (clockMinute + 480) % 1_440;
@@ -873,6 +884,47 @@ function Dashboard({
   const completedJob = personal.operations.some(
     (operation) => operation.status === "completed",
   );
+  const firstSteps = [
+    { label: "Complete your first job", complete: completedJob },
+    { label: "Acquire transport", complete: personal.vehicles.length > 0 },
+    { label: "Meet three contacts", complete: personal.contacts.length >= 3 },
+  ].filter((step) => !step.complete);
+  const activePersonalOperations = personal.operations.filter(
+    (operation) => operation.status === "active",
+  ).length;
+  const activeSupplyRuns = envelope.gameState.workforceState.operations.filter(
+    (operation) => operation.status === "active",
+  ).length;
+  const activeOperationCount = activePersonalOperations + activeSupplyRuns;
+  const attentionItems = getDashboardAttentionItems(envelope.gameState);
+  const visibleAttentionItems = visibleDashboardAttentionItems(
+    envelope.gameState,
+  );
+  const hiddenAttentionCounts = attentionItems
+    .slice(visibleAttentionItems.length)
+    .reduce<Partial<Record<"messages" | "management" | "legal", number>>>(
+      (counts, item) => {
+        counts[item.application] = (counts[item.application] ?? 0) + 1;
+        return counts;
+      },
+      {},
+    );
+  const attentionAppLabels = {
+    messages: "Messages",
+    management: "Management",
+    legal: "Legal",
+  } as const;
+  const developmentProjects = getPlayerDevelopmentProjects(envelope.gameState);
+  const cashOutlook = getDashboardCashOutlook(envelope.gameState);
+  const hiddenObligationCounts = cashOutlook.obligations
+    .slice(4)
+    .reduce<Partial<Record<"banking" | "properties" | "personnel", number>>>(
+      (counts, item) => {
+        counts[item.application] = (counts[item.application] ?? 0) + 1;
+        return counts;
+      },
+      {},
+    );
   const campaign = getCampaignDashboardData(envelope.gameState);
   const activeChapter = campaign.chapters.find(
     (chapter) => chapter.id === campaign.activeChapterId,
@@ -900,12 +952,8 @@ function Dashboard({
         />
         <Stat
           label="ACTIVE OPERATIONS"
-          value={activeJob?.name ?? "None"}
-          detail={
-            activeOperation
-              ? `${remainingMinutes(activeOperation.dueMinute, clockMinute)} game minutes remaining`
-              : "No personal job in progress"
-          }
+          value={String(activeOperationCount)}
+          detail={`${activePersonalOperations} personal · ${activeSupplyRuns} supply`}
         />
         <Stat
           label="PROFILE STATUS"
@@ -948,57 +996,184 @@ function Dashboard({
             <div className="empty-state">No personal job in progress.</div>
           )}
         </section>
-        <section className="panel">
-          <h2>First steps</h2>
-          <ul className="status-list">
-            <li>
-              <Goal complete={completedJob} label="Complete your first job" />
-            </li>
-            <li>
-              <Goal
-                complete={personal.vehicles.length > 0}
-                label="Acquire transport"
-              />
-            </li>
-            <li>
-              <Goal
-                complete={personal.contacts.length >= 3}
-                label="Meet three contacts"
-              />
-            </li>
-          </ul>
-          <p className="muted">
-            {personal.contacts.length} contact
-            {personal.contacts.length === 1 ? "" : "s"} met.
-          </p>
+        <section className="panel" aria-labelledby="attention-heading">
+          <h2 id="attention-heading">Needs attention</h2>
+          {visibleAttentionItems.length > 0 ? (
+            <ul className="dashboard-attention-list">
+              {visibleAttentionItems.map((item) => (
+                <li key={item.id}>
+                  <div>
+                    <strong>{item.title}</strong>
+                    <p className="muted">{item.detail}</p>
+                    {item.dueMinute !== null && (
+                      <small>
+                        {remainingMinutes(item.dueMinute, clockMinute)} game
+                        minutes left
+                      </small>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className="secondary"
+                    aria-label={`Open ${attentionAppLabels[item.application]} for ${item.title}`}
+                    onClick={() => onNavigate(item.application)}
+                  >
+                    {attentionAppLabels[item.application]}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="empty-state dashboard-empty">
+              All clear. Nothing needs a response right now.
+            </p>
+          )}
+          {Object.entries(hiddenAttentionCounts).map(([application, count]) => {
+            const app = application as keyof typeof attentionAppLabels;
+            return (
+              <button
+                key={app}
+                type="button"
+                className="dashboard-link"
+                onClick={() => onNavigate(app)}
+              >
+                View {attentionAppLabels[app]} ({count})
+              </button>
+            );
+          })}
         </section>
-        <section className="panel">
-          <h2>Home and expenses</h2>
+        {firstSteps.length > 0 && (
+          <section className="panel">
+            <h2>First steps</h2>
+            <p className="muted">
+              {3 - firstSteps.length} of 3 goals complete.
+            </p>
+            <ul className="status-list">
+              {firstSteps.map((step) => (
+                <li key={step.label}>
+                  <Goal complete={false} label={step.label} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {developmentProjects.length > 0 && (
+          <section className="panel" aria-labelledby="development-heading">
+            <h2 id="development-heading">Property development</h2>
+            <ul className="status-list">
+              {developmentProjects.slice(0, 3).map((project) => (
+                <li key={project.propertyId}>
+                  <span>
+                    <strong>{project.propertyName}</strong>
+                    <span className="muted dashboard-project-time">
+                      Completion in{" "}
+                      {remainingMinutes(project.dueMinute, clockMinute)} game
+                      minutes
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              className="dashboard-link"
+              onClick={() => onNavigate("properties")}
+            >
+              Open Properties
+            </button>
+          </section>
+        )}
+        <section className="panel" aria-labelledby="cash-outlook-heading">
+          <h2 id="cash-outlook-heading">Cash outlook</h2>
+          <p className="muted">
+            Fixed home costs and scheduled payments. Variable business costs are
+            not forecast here.
+          </p>
           <p>{HOUSING_DEFINITIONS[personal.housingId].name}</p>
-          <p className="muted">
-            Daily rent and living costs are settled by the city clock. Unpaid
-            costs become arrears.
-          </p>
-          <p>
-            Current arrears:{" "}
-            <strong>{formatMoney(personal.arrearsCents)}</strong>
-          </p>
-        </section>
-        <section className="panel">
-          <h2>Contacts</h2>
-          <ul className="status-list">
-            {personal.contacts.slice(0, 3).map((contact) => (
-              <li key={contact.id}>
-                <span className="status-dot" aria-hidden="true" />{" "}
-                {contact.name} · {contact.role}
-              </li>
-            ))}
-          </ul>
-          <p className="muted">
-            {personal.contacts.length < 3
-              ? "More connections can be met through completed jobs."
-              : "Your local network is growing."}
-          </p>
+          <dl className="dashboard-cash-summary">
+            <div>
+              <dt>Total tracked arrears</dt>
+              <dd>{formatMoney(cashOutlook.totalArrearsCents)}</dd>
+            </div>
+            <div>
+              <dt>Daily home costs</dt>
+              <dd>{formatMoney(cashOutlook.dailyPersonalCostsCents)} / day</dd>
+            </div>
+            <div>
+              <dt>
+                Average personal cash received
+                {cashOutlook.incomeDays > 0 &&
+                  ` · last ${cashOutlook.incomeDays} full game days`}
+              </dt>
+              <dd>
+                {cashOutlook.incomeAverageCents === null
+                  ? cashOutlook.incomeDays === 0
+                    ? "Available after one full game day"
+                    : "Unavailable: total exceeds safe currency limits"
+                  : `${formatMoney(cashOutlook.incomeAverageCents)} / day`}
+              </dd>
+            </div>
+          </dl>
+          <h3>Scheduled payments · next 24 game hours</h3>
+          {cashOutlook.obligations.length > 0 ? (
+            <>
+              <ul className="dashboard-obligation-list">
+                {cashOutlook.obligations.slice(0, 4).map((obligation) => (
+                  <li key={obligation.id}>
+                    <span>
+                      <strong>{obligation.label}</strong>
+                      <small>
+                        {obligation.fundingSource} · due in{" "}
+                        {remainingMinutes(obligation.dueMinute, clockMinute)}{" "}
+                        game minutes
+                      </small>
+                    </span>
+                    <strong>{formatMoney(obligation.amountCents)}</strong>
+                  </li>
+                ))}
+              </ul>
+              {cashOutlook.obligations.length > 4 && (
+                <p className="muted">
+                  {cashOutlook.obligations.length - 4} more scheduled payments
+                  are due in this window.
+                </p>
+              )}
+              {Object.entries(hiddenObligationCounts).map(
+                ([application, count]) => (
+                  <button
+                    key={application}
+                    type="button"
+                    className="dashboard-link"
+                    onClick={() => onNavigate(application)}
+                  >
+                    View {titleCase(application)} ({count})
+                  </button>
+                ),
+              )}
+              <p>
+                Known total:{" "}
+                <strong>
+                  {cashOutlook.obligationsTotalCents === null
+                    ? "Unavailable: total exceeds safe currency limits"
+                    : formatMoney(cashOutlook.obligationsTotalCents)}
+                </strong>
+              </p>
+              <p className="muted">
+                Business payroll is paid from business funds, not personal cash.
+              </p>
+            </>
+          ) : (
+            <p className="empty-state dashboard-empty">
+              No fixed payments are scheduled in the next 24 game hours.
+            </p>
+          )}
+          <button
+            type="button"
+            className="dashboard-link"
+            onClick={() => onNavigate("financials")}
+          >
+            Open Financials
+          </button>
         </section>
         <section className="panel">
           <h2>System status</h2>
@@ -1461,12 +1636,15 @@ function Banking({
   const personal = state.personal;
   const cash = state.accounts["account.player.cash"]?.balanceCents ?? 0;
   const baseHousing = HOUSING_DEFINITIONS[personal.housingId];
-  const multiplier = EXPENSE_MULTIPLIER_BPS[personal.difficulty];
-  const rentCents = Math.floor(
-    (baseHousing.dailyRentCents * multiplier) / 10_000,
+  const rentCents = getDailyExpenseAmountCents(
+    personal.housingId,
+    personal.difficulty,
+    "rent",
   );
-  const livingCents = Math.floor(
-    (baseHousing.dailyLivingCents * multiplier) / 10_000,
+  const livingCents = getDailyExpenseAmountCents(
+    personal.housingId,
+    personal.difficulty,
+    "living",
   );
   const payAmount = Math.min(cash, personal.arrearsCents);
   const activeLoan = state.loanState.loans.find(

@@ -30,6 +30,19 @@ import type {
 export const FALLBACK_OFFER_ID = "offer.guaranteed-fallback";
 const MINUTES_PER_DAY = 1_440;
 
+export function getDailyExpenseAmountCents(
+  housingId: PersonalState["housingId"],
+  difficulty: GameDifficulty,
+  expense: DailyExpenseTask["expense"],
+): number {
+  const housing = HOUSING_DEFINITIONS[housingId];
+  const baseAmountCents =
+    expense === "rent" ? housing.dailyRentCents : housing.dailyLivingCents;
+  return Math.floor(
+    (baseAmountCents * EXPENSE_MULTIPLIER_BPS[difficulty]) / 10_000,
+  );
+}
+
 export function initializePersonalState(input: {
   playerName: string;
   difficulty: GameDifficulty;
@@ -196,12 +209,10 @@ export function settleDailyExpenseTask(
   state: GameState,
   task: DailyExpenseTask,
 ): Result<GameState> {
-  const housing = HOUSING_DEFINITIONS[state.personal.housingId];
-  const baseAmountCents =
-    task.expense === "rent" ? housing.dailyRentCents : housing.dailyLivingCents;
-  const amountCents = Math.floor(
-    (baseAmountCents * EXPENSE_MULTIPLIER_BPS[state.personal.difficulty]) /
-      10_000,
+  const amountCents = getDailyExpenseAmountCents(
+    state.personal.housingId,
+    state.personal.difficulty,
+    task.expense,
   );
   const cash = state.accounts["account.player.cash"];
   if (!cash)

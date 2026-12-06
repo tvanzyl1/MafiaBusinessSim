@@ -298,6 +298,66 @@ h2 {
   grid-template-columns: minmax(0, 1.4fr) minmax(230px, 0.8fr);
   gap: 0.8rem;
 }
+.dashboard-attention-list,
+.dashboard-obligation-list {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dashboard-attention-list > li,
+.dashboard-obligation-list > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--line);
+}
+.dashboard-attention-list > li > div,
+.dashboard-obligation-list > li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dashboard-attention-list p {
+  margin: 0.2rem 0;
+}
+.dashboard-attention-list small,
+.dashboard-obligation-list small,
+.dashboard-project-time {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.78rem;
+}
+.dashboard-cash-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+  margin: 1rem 0;
+}
+.dashboard-cash-summary > div {
+  min-width: 0;
+}
+.dashboard-cash-summary dt {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.dashboard-cash-summary dd {
+  margin: 0.2rem 0 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.dashboard-link {
+  min-height: 36px;
+  margin-top: 0.7rem;
+  padding: 0.35rem 0.6rem;
+}
+.dashboard-empty {
+  min-height: 56px;
+  border-style: solid;
+}
 .panel {
   margin-bottom: 0.85rem;
 }
@@ -1033,6 +1093,9 @@ h2 {
     grid-column: auto;
   }
   .dashboard-columns {
+    grid-template-columns: 1fr;
+  }
+  .dashboard-cash-summary {
     grid-template-columns: 1fr;
   }
   .job-list,

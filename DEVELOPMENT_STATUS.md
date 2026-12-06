@@ -1,7 +1,7 @@
 # Development status
 
-Status: M18 accepted; M19 implementation complete and awaiting owner acceptance.
-Active milestone: M19 acceptance. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18.
+Status: M20 accepted; next milestone not scoped.
+Active milestone: none. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M20.
 
 | Item                                   | Status                                                                                                                                                                                                                                                                                                                                                                                    |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -11,7 +11,7 @@ Active milestone: M19 acceptance. Accepted milestones: M00, M01, M02, M03, M04, 
 | Simulation and UI                      | M01 deterministic engine; M04 personal economy; M05 city/property market; M06 businesses; M07 crew/logistics; M08 events and police pressure; M09 organizations; M10 rival economies and competitive markets; M11 territory and development; M12 managers and automation; M13 campaign and achievements; M14 catalogue, loans and financial reporting; M15 bounded archives and retention |
 | Saves/migrations                       | M02 local versioned slots; migration chain through M15 schema 12→13; detailed ledger retention, monthly archive summaries and compatibility checks                                                                                                                                                                                                                                        |
 | CI and deployment                      | CI validation; manual Pages workflow deploys validated `dist` through the `github-pages` environment                                                                                                                                                                                                                                                                                      |
-| Automated tests                        | M19 `npm run validate` passed: 140 unit/UI, 25 integration/persistence, 1 simulation and 18 E2E tests, plus lint, format, typecheck, production build, project-path smoke and deployment artifact check                                                                                                                                                                                   |
+| Automated tests                        | M20 `npm run validate` passed: 145 unit/UI, 25 integration/persistence, 1 simulation and 18 E2E tests, plus lint, format, typecheck, production build, project-path smoke and deployment artifact check                                                                                                                                                                                   |
 
 ## M12 acceptance — 2026-12-05
 
@@ -148,7 +148,7 @@ Owner accepted M18 and authorized progression to M19.
 
 ## M19 implementation handoff — 2026-12-06
 
-M19 implementation is complete and awaiting owner acceptance. Navigation badges are derived from the active committed game state: current non-fallback Classifieds offers, pending Messages decisions, unowned catalogue vehicles, open Management exceptions, and active Legal investigations. Zero counts are hidden; visible values cap at `99+`, while accessible names retain the full count. No persisted notification state or schema change is introduced.
+At implementation handoff, M19 was complete and awaiting owner acceptance. Navigation badges are derived from the active committed game state: current non-fallback Classifieds offers, pending Messages decisions, unowned catalogue vehicles, open Management exceptions, and active Legal investigations. Zero counts are hidden; visible values cap at `99+`, while accessible names retain the full count. No persisted notification state or schema change is introduced. The owner accepted M19 on 2026-12-06; the acceptance is recorded below.
 
 Files changed for M19: `src/ui/navigationBadges.ts`, `src/ui/App.tsx`, `src/ui/styles.css`, `tests/unit/navigationBadges.test.ts`, `tests/e2e/vice-net.spec.ts`, `tests/README.md`, `CHANGELOG.md`, `README.md`, this status file, M18/M19 milestone briefs, and the implementation plan.
 
@@ -159,7 +159,30 @@ Actual checks:
 - Playwright verified populated and hidden-zero accessible button names, keyboard activation, and no horizontal overflow at 320 px. The deployment smoke also reported no console errors or 320 px overflow.
 - `git diff --check` — exit 0. No save schema, migration, or persisted notification state changed. No manual physical-device check was performed; Playwright was headless. Pages was not dispatched and no deployment occurred.
 
-The production JavaScript bundle is 562.67 kB and retains Vite's >500 kB warning. No known M19 defects remain. Await owner acceptance before beginning another milestone; no commit, push, or deployment was performed.
+The production JavaScript bundle is 562.67 kB and retains Vite's >500 kB warning. No known M19 defects remain. M19 was accepted by the owner on 2026-12-06; progression to M20 planning was authorized. No commit, push, or deployment was performed for M19.
+
+## M19 acceptance — 2026-12-06
+
+Owner accepted M19 and authorized creation of the M20 implementation plan.
+
+## M20 implementation handoff — 2026-12-06
+
+The owner requested the M20 dashboard implementation plan and authorized implementation on 2026-12-06. The implementation is complete and was accepted by the owner on 2026-12-06. The scope is in [M20](milestones/M20_DASHBOARD_REFRESH.md): completed onboarding tasks disappear, the duplicate Contacts card is removed, actionable attention items and active player development are surfaced, and Cash outlook shows arrears, fixed home costs, scheduled obligations, and historical personal cash income.
+
+Files changed for M20: `src/application/dashboard.ts`, `src/engine/personal.ts`, `src/engine/loans.ts`, `src/engine/index.ts`, `src/ui/App.tsx`, `src/ui/styles.css`, `tests/unit/dashboard.test.ts`, `tests/ui/App.test.tsx`, `tests/e2e/vice-net.spec.ts`, `tests/README.md`, `CHANGELOG.md`, `README.md`, `docs/24_DECISION_REGISTER.md`, this file, the implementation plan, and M20 brief.
+
+Actual checks:
+
+- `$env:CI='true'; npm run validate` — exit 0: lint, formatting, strict typecheck; 145 unit/UI tests across 28 files; 25 integration/persistence tests across 5 files; 1 simulation test; production build; deployment artifact/project-path smoke; and 18 Playwright E2E tests.
+- Dashboard tests cover urgent-decision ordering and filtering, player-owned building projects, home-cost formulas for all four difficulties, the inclusive 24-hour obligation boundary, scheduled rent/payroll/loan calculations, exclusion beyond the horizon, and seven full days of eligible cash income while excluding loans, transfers, refunds, and asset sales. UI tests cover completed onboarding removal, attention navigation, development navigation, and revised dashboard content.
+- Playwright verified the dashboard at 320/390/768/1440 px, keyboard focus and no horizontal overflow. Deployment smoke reported no failed assets, console errors, or 320 px overflow.
+- `git diff --check` — exit 0. No save schema, migration, or persisted dashboard state changed. Physical-device checks were not performed. Pages was not dispatched; no deployment occurred.
+
+The production JavaScript bundle is 570.61 kB and retains Vite's >500 kB warning. P34 records the seven completed-day income window and income exclusions as proposed display defaults, not confirmed balance rules. No known M20 defects remain. No commit, push, or deployment was performed.
+
+## M20 acceptance — 2026-12-06
+
+Owner accepted M20. No next milestone is scoped yet.
 
 ## M10 acceptance — 2026-12-05
 

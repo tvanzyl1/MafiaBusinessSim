@@ -1,4 +1,5 @@
 export { createRng, nextUint32 } from "./rng";
+export { getDailyExpenseAmountCents } from "./personal";
 export { createInitialState } from "./state";
 export { validateState } from "./validate";
 export {
@@ -8,7 +9,12 @@ export {
   getCityRankings,
   validateCampaignRuntimeContent,
 } from "./campaign";
-export { getFinancialReport, validateLoanState } from "./loans";
+export {
+  getFinancialReport,
+  getLoanInstallmentBreakdown,
+  validateLoanState,
+} from "./loans";
+export type { LoanInstallmentBreakdown } from "./loans";
 export {
   LOAN_APR_BPS,
   LOAN_INSTALLMENT_COUNT,

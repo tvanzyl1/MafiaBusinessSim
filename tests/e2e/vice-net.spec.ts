@@ -622,6 +622,22 @@ test("keeps the dashboard readable at required viewport widths and supports keyb
   await expect(
     page.getByRole("heading", { name: "Welcome back, Viewport Check" }),
   ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "City desk" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Needs attention" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Cash outlook" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "First steps" }),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Contacts" })).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Property development" }),
+  ).toHaveCount(0);
+  await expect(page.getByText("Home rent", { exact: true })).toBeVisible();
+  await expect(page.getByText("Living costs", { exact: true })).toBeVisible();
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     const dimensions = await page.evaluate(() => ({

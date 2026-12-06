@@ -15,6 +15,35 @@ export const LOAN_INSTALLMENT_COUNT = 12;
 export const LOAN_MONTH_MINUTES = 30 * 1_440;
 export const LOAN_PAYMENT_PHASE = 4;
 
+export type LoanInstallmentBreakdown = {
+  principalCents: number;
+  interestCents: number;
+  totalCents: number;
+};
+
+export function getLoanInstallmentBreakdown(
+  loan: LoanInstance,
+): LoanInstallmentBreakdown | null {
+  const remainingInstallments =
+    LOAN_INSTALLMENT_COUNT - loan.installmentsProcessed;
+  if (remainingInstallments <= 0) return null;
+  const principalCents = Math.min(
+    loan.outstandingPrincipalCents,
+    Math.ceil(loan.outstandingPrincipalCents / remainingInstallments),
+  );
+  const interestCents = Math.round(
+    (loan.outstandingPrincipalCents * LOAN_APR_BPS) / 120_000,
+  );
+  const totalCents = principalCents + interestCents;
+  if (
+    !Number.isSafeInteger(principalCents) ||
+    !Number.isSafeInteger(interestCents) ||
+    !Number.isSafeInteger(totalCents)
+  )
+    return null;
+  return { principalCents, interestCents, totalCents };
+}
+
 const CASH_ACCOUNT = "account.player.cash";
 const LIABILITY_ACCOUNT = "account.player.loan_liability";
 const ARREARS_ACCOUNT = "account.player.loan_arrears";
@@ -165,18 +194,12 @@ export function settleLoanInstallmentTask(
       "INVALID_TASK",
       "Loan installment task is stale or invalid.",
     );
-  const remainingInstallments =
-    LOAN_INSTALLMENT_COUNT - loan.installmentsProcessed;
-  const principalDue = Math.min(
-    loan.outstandingPrincipalCents,
-    Math.ceil(loan.outstandingPrincipalCents / remainingInstallments),
-  );
-  const interestDue = Math.round(
-    (loan.outstandingPrincipalCents * LOAN_APR_BPS) / 120_000,
-  );
-  const installmentCents = principalDue + interestDue;
-  if (!Number.isSafeInteger(installmentCents))
+  const installment = getLoanInstallmentBreakdown(loan);
+  if (!installment)
     return failure("OVERFLOW", "Loan installment exceeds safe cents.");
+  const { principalCents: principalDue, interestCents: interestDue } =
+    installment;
+  const installmentCents = installment.totalCents;
 
   const cash = state.accounts[CASH_ACCOUNT];
   if (!cash)

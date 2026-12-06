@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — M20 actionable dashboard
+
+- Completed First steps now leave the dashboard, and the duplicate Contacts snapshot is removed. Needs attention links pending decisions, open management exceptions, and active investigations to their apps; player-owned development projects show completion time.
+- Replaced Home and expenses with Cash outlook: tracked arrears, difficulty-adjusted daily home costs, known scheduled payments in the next 24 game hours, and average personal cash received over up to seven full game days. Income history excludes loans, transfers, refunds, and asset sales; business payroll identifies its business-funds source.
+
 ## Unreleased — M19 actionable navigation badges
 
 - Added live counts for current job offers, pending event decisions, unowned vehicles, open management exceptions, and active investigations. Zero counts stay hidden, values display up to `99+`, and assistive technology receives the full count and meaning.
