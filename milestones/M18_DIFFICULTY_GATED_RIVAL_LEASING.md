@@ -1,6 +1,6 @@
 # M18 — Difficulty-gated leases from rival factions
 
-Status: scope approved for planning on 2026-12-06; planned after M17 and not started. M17 acceptance is a prerequisite.
+Status: implementation complete; awaiting owner acceptance on 2026-12-06. M17 was accepted on 2026-12-06.
 
 ## Read first
 
@@ -15,6 +15,8 @@ Treat a premises as unavailable if it has an active lease, active business occup
 Settle tenant rent, arrears and payments exactly once. Preserve player rent expense and arrears reporting while crediting collected amounts to the owning faction's treasury through balanced ledger entries. On lease expiry, refund or offset the deposit under current rules and restore lease availability for a still-eligible vacant rival-owned premise without enabling sale. Handle owner state consistently if the faction collapses or changes status; document and test that lifecycle before declaring acceptance.
 
 Prefer deriving eligibility from validated ownership, vacancy, district, and difficulty state unless implementation review shows persisted listing state is necessary. Assess save compatibility and schema migration before coding; no migration is pre-approved.
+
+M18 lifecycle implementation for owner review: an active lease remains valid through its original term if the owner faction becomes dissolved. Rent, arrears payments, and any deposit offset continue to credit the faction's retained treasury account; any refundable deposit remainder still returns to the tenant. The faction keeps the property, no new lease is allowed, and expiry does not relist the property. This behavior adds no persisted fields or migration.
 
 ## Acceptance and required tests
 
@@ -33,3 +35,5 @@ No rival property purchase rebalance, forced reservation of a starter property, 
 ## Handoff
 
 Update `DEVELOPMENT_STATUS.md`, `CHANGELOG.md`, test traceability, and the decision register if implementation reveals an approved-scope detail that needs a new decision. Report validation, ledger/accounting evidence, save compatibility, difficulty matrix, manual responsive checks, and limitations. Stop for owner acceptance.
+
+Implementation and full automated validation are complete. See [DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md) for exact test results, accounting and owner-lifecycle behavior, save compatibility, responsive verification, and disclosed bundle/device limitations. Await owner acceptance before M19.

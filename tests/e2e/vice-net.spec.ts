@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { Buffer } from "node:buffer";
 import { createInitialState, execute } from "../../src/engine";
+import { executeFactionPropertyPurchase } from "../../src/engine/realEstate";
 
 test("profile creation survives reload and selection returns to the dashboard", async ({
   page,
@@ -331,6 +332,131 @@ test("opens the business exchange on a narrow viewport", async ({ page }) => {
     viewportWidth: innerWidth,
   }));
   expect(dimensions.pageWidth).toBeLessThanOrEqual(dimensions.viewportWidth);
+});
+
+test("leases rival-owned premises on Casual and keeps its owner at 320 px", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Profile name").fill("Rival Lease Explorer");
+  await page.getByLabel("Difficulty").selectOption("casual");
+  await page.getByRole("button", { name: "Create local profile" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Welcome back, Rival Lease Explorer" }),
+  ).toBeVisible();
+
+  const created = createInitialState({
+    seed: 1818,
+    startingCashCents: 1_000_000,
+    playerName: "Rival Lease Explorer",
+    difficulty: "casual",
+  });
+  if (!created.ok) throw new Error(created.error.message);
+  const rivalOwned = executeFactionPropertyPurchase(
+    created.value,
+    {
+      type: "buyProperty",
+      requestId: "e2e:m18:rival-purchase-stall",
+      propertyId: "property.southside-market-stall",
+    },
+    "organization.moretti-family",
+  );
+  if (!rivalOwned.ok) throw new Error(rivalOwned.error.message);
+
+  const slot = await page.evaluate(() => {
+    const entry = Object.entries(localStorage).find(([key]) =>
+      key.startsWith("neon-syndicate:slot:"),
+    );
+    if (!entry) throw new Error("Created profile save was not stored.");
+    return { key: entry[0], envelope: JSON.parse(entry[1]) };
+  });
+  slot.envelope.gameState = rivalOwned.value;
+  slot.envelope.revision = rivalOwned.value.revision;
+  await page.evaluate(
+    ({ key, envelope }) => localStorage.setItem(key, JSON.stringify(envelope)),
+    slot,
+  );
+
+  await page.reload();
+  await page.getByRole("button", { name: "Select" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Welcome back, Rival Lease Explorer" }),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.getByRole("button", { name: "Properties" }).click();
+  await page.getByLabel("Browse district").selectOption("district.southside");
+
+  const card = page
+    .locator(".property-card")
+    .filter({ hasText: "Southside Market Stall" });
+  await expect(card.getByText("Moretti Family")).toBeVisible();
+  await expect(
+    card.getByText(/not offered for player purchase/i),
+  ).toBeVisible();
+  await expect(card.getByRole("button", { name: /^Buy/ })).toHaveCount(0);
+  await expect(
+    card.getByRole("button", { name: "Lease · $64.00 refundable deposit" }),
+  ).toBeEnabled();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      ),
+    )
+    .toBeLessThanOrEqual(0);
+
+  await card
+    .getByRole("button", { name: "Lease · $64.00 refundable deposit" })
+    .click();
+  await expect(
+    card.getByText("Occupied by Rival Lease Explorer", { exact: true }),
+  ).toBeVisible();
+  const saved = await page.evaluate(() =>
+    JSON.parse(
+      Object.entries(localStorage).find(([key]) =>
+        key.startsWith("neon-syndicate:slot:"),
+      )![1],
+    ),
+  );
+  expect(saved.gameState.realEstate.properties).toContainEqual(
+    expect.objectContaining({
+      propertyId: "property.southside-market-stall",
+      ownerId: "organization.moretti-family",
+      forSale: false,
+      forLease: false,
+    }),
+  );
+  expect(saved.gameState.realEstate.leases).toContainEqual(
+    expect.objectContaining({
+      propertyId: "property.southside-market-stall",
+      landlordId: "organization.moretti-family",
+      tenantName: "Rival Lease Explorer",
+      status: "active",
+    }),
+  );
+
+  await page.reload();
+  await page.getByRole("button", { name: "Select" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Welcome back, Rival Lease Explorer" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Properties" }).click();
+  const reloadedCard = page
+    .locator(".property-card")
+    .filter({ hasText: "Southside Market Stall" });
+  await expect(
+    reloadedCard.getByText("Occupied by Rival Lease Explorer", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    reloadedCard.getByText(
+      "Not available for lease while occupied by Rival Lease Explorer.",
+    ),
+  ).toBeVisible();
+  await expect(reloadedCard.getByRole("button", { name: /^Buy/ })).toHaveCount(
+    0,
+  );
 });
 
 test("explains an undeveloped business site at 320 px", async ({ page }) => {

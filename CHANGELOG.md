@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — M18 rival premises on lower difficulties
+
+- On Casual and Standard, players can lease eligible vacant premises owned by active rival factions. Rival ownership and purchase restrictions remain in place; Ruthless and Hardcore continue to block the route.
+- Rent collections, arrears payments, and deposit offsets credit the owning faction's treasury through balanced ledger entries. Expired leases restore lease availability only while the faction remains active and the premises are still vacant.
+
 ## Unreleased — M17 property and business availability
 
 - Property listings explain unavailable sale/lease actions, show known rival faction owners by name, and distinguish unlisted property from tenant or business occupancy.
@@ -107,4 +112,3 @@
 ## Documentation baseline
 
 - Initial project starter covering the agreed vision, technical design, provisional balancing and M00–M16 work briefs.
-

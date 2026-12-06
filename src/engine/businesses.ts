@@ -382,6 +382,11 @@ function establishBusiness(
     (entry) =>
       entry.propertyId === command.propertyId && entry.status === "active",
   );
+  if (lease && lease.tenantId === state.playerId && ownerId !== state.playerId)
+    return failure(
+      "INVALID_BUSINESS",
+      "This property is occupied by an active tenant.",
+    );
   const organization =
     ownerId === state.playerId
       ? undefined

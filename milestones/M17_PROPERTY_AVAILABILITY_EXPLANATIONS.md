@@ -1,6 +1,6 @@
 # M17 — Explain unavailable property and business options
 
-Status: implementation complete; awaiting owner acceptance on 2026-12-06. M16 is accepted. M18 depends on M17 acceptance.
+Status: accepted by the owner on 2026-12-06. M18 is authorized to proceed.
 
 ## Read first
 
@@ -28,10 +28,10 @@ Use current validated property, lease, organization, development-project, and di
 
 ## Scope boundary
 
-No changes to property acquisition, listings, rival purchase behavior, difficulty, rent settlement, or save schema. Do not begin M18 before M17 is accepted.
+No changes to property acquisition, listings, rival purchase behavior, difficulty, rent settlement, or save schema. M17 was accepted on 2026-12-06; M18 is authorized to proceed.
 
 ## Handoff
 
-Update `DEVELOPMENT_STATUS.md` and `CHANGELOG.md` if the UI change is user-facing; report exact validation, responsive/manual checks, limitations, and any decisions. Stop for owner acceptance before M18.
+Update `DEVELOPMENT_STATUS.md` and `CHANGELOG.md` if the UI change is user-facing; report exact validation, responsive/manual checks, limitations, and any decisions. Owner acceptance was recorded on 2026-12-06, authorizing M18.
 
-Implementation and automated validation are complete. See [DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md) for changed files, exact results, and the disclosed physical-device limitation. Await owner acceptance before starting M18.
+M17 was accepted on 2026-12-06. See [DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md) for its implementation and validation record.

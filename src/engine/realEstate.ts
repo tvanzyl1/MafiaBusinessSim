@@ -104,6 +104,115 @@ export function executePropertyCommand(
   return payPropertyArrears(state, command);
 }
 
+export function playerLeaseAvailability(
+  state: GameState,
+  propertyId: string,
+): { available: boolean; reason?: string; rivalFactionOwned: boolean } {
+  const definition = propertyDefinitionForState(state, propertyId);
+  const property = state.realEstate.properties.find(
+    (entry) => entry.propertyId === propertyId,
+  );
+  if (!definition || !property)
+    return {
+      available: false,
+      reason: "Property listing was not found.",
+      rivalFactionOwned: false,
+    };
+
+  const organization = state.organizationState.organizations.find(
+    (entry) => entry.organizationId === property.ownerId,
+  );
+  const rivalFactionOwned = organization?.kind === "faction";
+  const district = DISTRICT_DEFINITIONS.find(
+    (entry) => entry.id === definition.districtId,
+  );
+  if (!district)
+    return {
+      available: false,
+      reason: "The property's district is missing from city content.",
+      rivalFactionOwned,
+    };
+  if (!district.initiallyAccessible)
+    return {
+      available: false,
+      reason: district.lockedReason ?? "This district is locked.",
+      rivalFactionOwned,
+    };
+  if (property.ownerId === state.playerId)
+    return {
+      available: false,
+      reason: "You own this property.",
+      rivalFactionOwned,
+    };
+  const activeLease = state.realEstate.leases.find(
+    (lease) => lease.propertyId === propertyId && lease.status === "active",
+  );
+  if (activeLease)
+    return {
+      available: false,
+      reason:
+        "Not available for lease while occupied by " +
+        activeLease.tenantName +
+        ".",
+      rivalFactionOwned,
+    };
+  const activeBusiness = state.businessState.businesses.find(
+    (business) =>
+      business.propertyId === propertyId && business.status === "active",
+  );
+  if (activeBusiness)
+    return {
+      available: false,
+      reason: "An active business occupies this property.",
+      rivalFactionOwned,
+    };
+  const developmentProject = state.territoryState.developmentProjects.find(
+    (project) =>
+      project.propertyId === propertyId && project.status === "building",
+  );
+  if (developmentProject)
+    return {
+      available: false,
+      reason: "Construction reserves this property until it is complete.",
+      rivalFactionOwned,
+    };
+  if (organization?.basePropertyId === propertyId)
+    return {
+      available: false,
+      reason: "This property is reserved as its owner's headquarters.",
+      rivalFactionOwned,
+    };
+
+  if (rivalFactionOwned) {
+    if (!organization || organization.status !== "active")
+      return {
+        available: false,
+        reason:
+          "This faction is no longer active, so its property is unavailable for lease.",
+        rivalFactionOwned,
+      };
+    if (
+      state.personal.difficulty !== "casual" &&
+      state.personal.difficulty !== "standard"
+    )
+      return {
+        available: false,
+        reason:
+          "Leasing rival-faction property is available on Casual and Standard difficulty only.",
+        rivalFactionOwned,
+      };
+    return { available: true, rivalFactionOwned };
+  }
+
+  if (!property.forLease)
+    return {
+      available: false,
+      reason: "The owner has not listed this property for lease.",
+      rivalFactionOwned,
+    };
+  return { available: true, rivalFactionOwned };
+}
+
 export function executeFactionPropertyPurchase(
   state: GameState,
   command: Extract<PropertyCommand, { type: "buyProperty" }>,
@@ -146,7 +255,12 @@ export function settlePropertyRentTask(
 
   if (lease.tenantId === state.playerId) {
     const isPaid = cash.balanceCents >= lease.dailyRentCents;
-    const postings = isPaid
+    const landlord = state.organizationState.organizations.find(
+      (organization) =>
+        organization.organizationId === lease.landlordId &&
+        organization.kind === "faction",
+    );
+    const postings: { accountId: string; deltaCents: number }[] = isPaid
       ? [
           {
             accountId: "account.player.cash",
@@ -167,6 +281,17 @@ export function settlePropertyRentTask(
             deltaCents: lease.dailyRentCents,
           },
         ];
+    if (isPaid && landlord)
+      postings.push(
+        {
+          accountId: landlord.treasuryAccountId,
+          deltaCents: lease.dailyRentCents,
+        },
+        {
+          accountId: "account.external.world",
+          deltaCents: -lease.dailyRentCents,
+        },
+      );
     const posted = recordLedgerTransaction(state, {
       requestId: rentRequestId,
       minute: task.dueMinute,
@@ -222,6 +347,11 @@ export function settlePropertyRentTask(
     draft = depositSettlement.value.state;
     leaseArrears = depositSettlement.value.leaseArrears;
     totalArrears = depositSettlement.value.totalArrears;
+    const landlordOrganization = state.organizationState.organizations.find(
+      (organization) =>
+        organization.organizationId === lease.landlordId &&
+        organization.kind === "faction",
+    );
     const ended: GameState = {
       ...draft,
       revision: state.revision + 1,
@@ -240,14 +370,53 @@ export function settlePropertyRentTask(
             : entry,
         ),
         properties: draft.realEstate.properties.map((entry) =>
-          entry.propertyId === lease.propertyId &&
-          entry.ownerId !== state.playerId
-            ? { ...entry, forSale: true, forLease: true }
-            : entry,
+          entry.propertyId !== lease.propertyId
+            ? entry
+            : landlordOrganization
+              ? {
+                  ...entry,
+                  forSale: false,
+                  forLease: false,
+                }
+              : entry.ownerId !== state.playerId
+                ? { ...entry, forSale: true, forLease: true }
+                : entry,
         ),
       },
     };
-    return closeBusinessesForLeaseEnd(ended, lease.propertyId, task.dueMinute);
+    const closed = closeBusinessesForLeaseEnd(
+      ended,
+      lease.propertyId,
+      task.dueMinute,
+    );
+    if (!closed.ok || !landlordOrganization) return closed;
+    const canRelistForLease =
+      landlordOrganization.status === "active" &&
+      landlordOrganization.basePropertyId !== lease.propertyId &&
+      !closed.value.businessState.businesses.some(
+        (business) =>
+          business.propertyId === lease.propertyId &&
+          business.status === "active",
+      ) &&
+      !closed.value.territoryState.developmentProjects.some(
+        (project) =>
+          project.propertyId === lease.propertyId &&
+          project.status === "building",
+      );
+    return {
+      ok: true,
+      value: {
+        ...closed.value,
+        realEstate: {
+          ...closed.value.realEstate,
+          properties: closed.value.realEstate.properties.map((entry) =>
+            entry.propertyId === lease.propertyId
+              ? { ...entry, forSale: false, forLease: canRelistForLease }
+              : entry,
+          ),
+        },
+      },
+    };
   }
 
   const nextRentMinute = task.dueMinute + MINUTES_PER_DAY;
@@ -295,6 +464,9 @@ function buyProperty(
   );
   if (!definition || !property)
     return failure("INVALID_PROPERTY", "Property listing was not found.");
+  const currentOwner = state.organizationState.organizations.find(
+    (entry) => entry.organizationId === property.ownerId,
+  );
   const organization = buyerOrganizationId
     ? state.organizationState.organizations.find(
         (entry) =>
@@ -308,6 +480,11 @@ function buyProperty(
     ? undefined
     : districtAccessError(definition.districtId);
   if (access) return failure("INVALID_PROPERTY", access);
+  if (!buyerOrganizationId && currentOwner?.kind === "faction")
+    return failure(
+      "INVALID_PROPERTY",
+      "Rival-faction property is not available for player purchase.",
+    );
   const assetAccountId =
     organization?.propertyAssetAccountId ?? "account.asset.properties";
   if (
@@ -481,19 +658,11 @@ function leaseProperty(
   );
   if (!definition || !property)
     return failure("INVALID_PROPERTY", "Property listing was not found.");
-  const access = districtAccessError(definition.districtId);
-  if (access) return failure("INVALID_PROPERTY", access);
-  if (
-    !property.forLease ||
-    property.ownerId === state.playerId ||
-    state.realEstate.leases.some(
-      (lease) =>
-        lease.propertyId === command.propertyId && lease.status === "active",
-    )
-  )
+  const availability = playerLeaseAvailability(state, command.propertyId);
+  if (!availability.available)
     return failure(
       "INVALID_LEASE",
-      "This property is occupied or unavailable for lease.",
+      availability.reason ?? "This property is unavailable for lease.",
     );
   const depositCents = definition.dailyRentCents * LEASE_DEPOSIT_DAYS;
   const endsAtMinute = state.clockMinute + LEASE_TERM_DAYS * MINUTES_PER_DAY;
@@ -586,21 +755,9 @@ function payPropertyArrears(
       "INSUFFICIENT_FUNDS",
       "There is not enough cash to pay property rent arrears.",
     );
-  const posted = recordLedgerTransaction(state, {
-    requestId: command.requestId,
-    minute: state.clockMinute,
-    cause: "property_arrears_payment",
-    postings: [
-      { accountId: "account.player.cash", deltaCents: -command.amountCents },
-      {
-        accountId: "account.player.property_arrears",
-        deltaCents: command.amountCents,
-      },
-    ],
-  });
-  if (!posted.ok) return posted;
   let remaining = command.amountCents;
-  const leases = [...posted.value.realEstate.leases]
+  const paidByLeaseId = new Map<string, number>();
+  const leases = [...state.realEstate.leases]
     .sort(
       (left, right) =>
         left.startedMinute - right.startedMinute ||
@@ -609,8 +766,42 @@ function payPropertyArrears(
     .map((lease) => {
       const paid = Math.min(remaining, lease.arrearsCents);
       remaining -= paid;
+      paidByLeaseId.set(lease.leaseId, paid);
       return { ...lease, arrearsCents: lease.arrearsCents - paid };
     });
+  const factionCredits = new Map<string, number>();
+  for (const lease of leases) {
+    const paid = paidByLeaseId.get(lease.leaseId) ?? 0;
+    if (paid <= 0) continue;
+    const landlord = state.organizationState.organizations.find(
+      (organization) =>
+        organization.organizationId === lease.landlordId &&
+        organization.kind === "faction",
+    );
+    if (landlord)
+      factionCredits.set(
+        landlord.treasuryAccountId,
+        (factionCredits.get(landlord.treasuryAccountId) ?? 0) + paid,
+      );
+  }
+  const postings = [
+    { accountId: "account.player.cash", deltaCents: -command.amountCents },
+    {
+      accountId: "account.player.property_arrears",
+      deltaCents: command.amountCents,
+    },
+    ...[...factionCredits.entries()].flatMap(([accountId, amount]) => [
+      { accountId, deltaCents: amount },
+      { accountId: "account.external.world", deltaCents: -amount },
+    ]),
+  ];
+  const posted = recordLedgerTransaction(state, {
+    requestId: command.requestId,
+    minute: state.clockMinute,
+    cause: "property_arrears_payment",
+    postings,
+  });
+  if (!posted.ok) return posted;
   return {
     ok: true,
     value: {
@@ -640,6 +831,11 @@ function settleDeposit(
 
   const offsetCents = Math.min(lease.depositHeldCents, leaseArrears);
   if (offsetCents > 0) {
+    const landlord = state.organizationState.organizations.find(
+      (organization) =>
+        organization.organizationId === lease.landlordId &&
+        organization.kind === "faction",
+    );
     const offset = recordLedgerTransaction(draft, {
       requestId: `property:deposit-offset:${lease.leaseId}`,
       minute: lease.endsAtMinute,
@@ -653,6 +849,18 @@ function settleDeposit(
           accountId: "account.player.property_arrears",
           deltaCents: offsetCents,
         },
+        ...(landlord
+          ? [
+              {
+                accountId: landlord.treasuryAccountId,
+                deltaCents: offsetCents,
+              },
+              {
+                accountId: "account.external.world",
+                deltaCents: -offsetCents,
+              },
+            ]
+          : []),
       ],
     });
     if (!offset.ok) return offset;

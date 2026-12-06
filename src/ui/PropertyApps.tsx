@@ -14,6 +14,7 @@ import { BUSINESS_DEFINITIONS } from "../content/business";
 import type { PropertyCommand } from "../engine";
 import { currentPropertyPriceCents } from "../engine/marketPricing";
 import { propertyDefinitionForState } from "../engine/propertyCatalog";
+import { playerLeaseAvailability } from "../engine/realEstate";
 import type { SaveEnvelope } from "../persistence/save";
 
 type PropertyAction = PropertyCommand extends infer Command
@@ -290,6 +291,14 @@ export function Properties({
             (entry) => entry.id === activeBusiness?.definitionId,
           );
           const isOwner = property.ownerId === state.playerId;
+          const ownerOrganization = state.organizationState.organizations.find(
+            (organization) => organization.organizationId === property.ownerId,
+          );
+          const isRivalFactionOwner = ownerOrganization?.kind === "faction";
+          const leaseAvailability = playerLeaseAvailability(
+            state,
+            definition.id,
+          );
           const isAccessible = selectedDistrict.initiallyAccessible;
           const purchasePriceCents = currentPropertyPriceCents(
             state,
@@ -428,10 +437,12 @@ export function Properties({
                 <div className="property-actions">
                   {!property.forSale && (
                     <p className="muted" role="status">
-                      The owner has not listed this property for sale.
+                      {isRivalFactionOwner
+                        ? "Rival faction property is not offered for player purchase."
+                        : "The owner has not listed this property for sale."}
                     </p>
                   )}
-                  {property.forSale && (
+                  {property.forSale && !isRivalFactionOwner && (
                     <button
                       type="button"
                       disabled={
@@ -451,10 +462,19 @@ export function Properties({
                         : "Buy · " + formatMoney(purchasePriceCents)}
                     </button>
                   )}
-                  {property.forLease && (
+                  {property.forSale && isRivalFactionOwner && (
+                    <p className="muted" role="status">
+                      Rival faction property is not offered for player purchase.
+                    </p>
+                  )}
+                  {(property.forLease || isRivalFactionOwner) && (
                     <button
                       type="button"
-                      disabled={loading || !isAccessible || cash < depositCents}
+                      disabled={
+                        loading ||
+                        !leaseAvailability.available ||
+                        cash < depositCents
+                      }
                       onClick={() =>
                         onCommand({
                           type: "leaseProperty",
@@ -469,7 +489,12 @@ export function Properties({
                           " refundable deposit"}
                     </button>
                   )}
-                  {!property.forLease && (
+                  {isRivalFactionOwner && !leaseAvailability.available && (
+                    <p className="muted" role="status">
+                      {leaseAvailability.reason}
+                    </p>
+                  )}
+                  {!isRivalFactionOwner && !property.forLease && (
                     <p className="muted" role="status">
                       {lease
                         ? "Not available for lease while occupied by " +

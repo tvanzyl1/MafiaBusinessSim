@@ -6,10 +6,13 @@ import type { SaveEnvelope } from "../../src/persistence/save";
 import { Businesses } from "../../src/ui/BusinessApps";
 import { Properties } from "../../src/ui/PropertyApps";
 
-function initialState(): GameState {
+function initialState(
+  difficulty: "casual" | "standard" | "ruthless" | "hardcore" = "standard",
+): GameState {
   const created = createInitialState({
     seed: 1706,
     startingCashCents: 2_000_000,
+    difficulty,
   });
   if (!created.ok) throw new Error(created.error.message);
   return created.value;
@@ -43,7 +46,7 @@ function businesses(state: GameState) {
 }
 
 describe("M17 property and business availability explanations", () => {
-  it("names a rival owner and explains a vacant property is not listed", () => {
+  it("shows a lease for vacant rival premises on Standard without offering a purchase", () => {
     const state = initialState();
     const faction = state.organizationState.organizations.find(
       (entry) => entry.kind === "faction",
@@ -75,16 +78,48 @@ describe("M17 property and business availability explanations", () => {
     const cardView = within(card!);
     expect(cardView.getByText(faction.name)).toBeInTheDocument();
     expect(
-      cardView.getByText("The owner has not listed this property for sale."),
-    ).toBeInTheDocument();
-    expect(
-      cardView.getByText("The owner has not listed this property for lease."),
+      cardView.getByText(
+        "Rival faction property is not offered for player purchase.",
+      ),
     ).toBeInTheDocument();
     expect(
       cardView.queryByRole("button", { name: /^Buy/ }),
     ).not.toBeInTheDocument();
+    expect(cardView.getByRole("button", { name: /^Lease/ })).toBeEnabled();
+  });
+
+  it("disables rival leases on Ruthless with a difficulty explanation", () => {
+    const state = initialState("ruthless");
+    const faction = state.organizationState.organizations.find(
+      (entry) => entry.kind === "faction",
+    )!;
+    const updated: GameState = {
+      ...state,
+      realEstate: {
+        ...state.realEstate,
+        properties: state.realEstate.properties.map((property) =>
+          property.propertyId === "property.southside-market-stall"
+            ? { ...property, ownerId: faction.organizationId, forLease: false }
+            : property,
+        ),
+      },
+    };
+
+    properties(updated);
+
+    const card = screen
+      .getByRole("heading", { name: "Southside Market Stall" })
+      .closest("article");
+    expect(card).not.toBeNull();
+    const cardView = within(card!);
+    expect(cardView.getByRole("button", { name: /^Lease/ })).toBeDisabled();
     expect(
-      cardView.queryByRole("button", { name: /^Lease/ }),
+      cardView.getByText(
+        "Leasing rival-faction property is available on Casual and Standard difficulty only.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      cardView.queryByRole("button", { name: /^Buy/ }),
     ).not.toBeInTheDocument();
   });
 
@@ -194,9 +229,7 @@ describe("M17 property and business availability explanations", () => {
       within(card!).getByText("Occupied by Trading Stall"),
     ).toBeInTheDocument();
     expect(
-      within(card!).getByText(
-        "Not available for lease while Trading Stall operates here.",
-      ),
+      within(card!).getByText("An active business occupies this property."),
     ).toBeInTheDocument();
   });
 
