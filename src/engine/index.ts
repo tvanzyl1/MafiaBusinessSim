@@ -186,6 +186,12 @@ function isPropertyCommand(command: Command): command is PropertyCommand {
     command.type === "buyProperty" ||
     command.type === "sellProperty" ||
     command.type === "leaseProperty" ||
+    command.type === "listOwnedProperty" ||
+    command.type === "leaseToTenant" ||
+    command.type === "occupyOwnedProperty" ||
+    command.type === "leaveOwnedHome" ||
+    command.type === "repairProperty" ||
+    command.type === "filePropertyRentClaim" ||
     command.type === "payPropertyArrears"
   );
 }

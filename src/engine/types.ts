@@ -31,12 +31,18 @@ export type JournalTransaction = {
     | "property_purchase"
     | "property_sale"
     | "property_lease_deposit"
+    | "property_tenant_deposit"
     | "property_rent"
     | "property_rent_arrear"
     | "property_arrears_payment"
     | "property_deposit_refund"
     | "property_deposit_offset"
     | "property_rent_income"
+    | "property_rent_claim_fee"
+    | "property_rent_claim_recovery"
+    | "property_rent_claim_writeoff"
+    | "property_maintenance"
+    | "property_sale_gain"
     | "business_establishment"
     | "business_supply_purchase"
     | "business_funding"
@@ -126,6 +132,13 @@ export type PropertyRentTask = {
   phase: number;
   kind: "property_rent";
   leaseId: string;
+};
+export type PropertyRentClaimTask = {
+  id: string;
+  dueMinute: number;
+  phase: number;
+  kind: "property_rent_claim_resolution";
+  claimId: string;
 };
 
 export type BusinessHourTask = {
@@ -536,6 +549,7 @@ export type ScheduledTask =
   | DailyExpenseTask
   | OfferRefreshTask
   | PropertyRentTask
+  | PropertyRentClaimTask
   | BusinessHourTask
   | EmployeePayrollTask
   | SupplyRunCompletionTask
@@ -588,6 +602,7 @@ export type PersonalState = {
   streetReputation: number;
   difficulty: GameDifficulty;
   housingId: "housing.southside-apartment" | "housing.motel";
+  homePropertyId: string | null;
   arrearsCents: number;
   contacts: ContactInstance[];
   offers: JobOffer[];
@@ -602,6 +617,8 @@ export type PropertyState = {
   forSale: boolean;
   forLease: boolean;
   bookValueCents: number;
+  condition: number;
+  purchaseMarketIndexBps: number;
   developedTypeId: string | null;
 };
 
@@ -611,6 +628,7 @@ export type PropertyLease = {
   landlordId: string;
   tenantId: string;
   tenantName: string;
+  tenantProfileId: string | null;
   dailyRentCents: number;
   startedMinute: number;
   endsAtMinute: number;
@@ -620,14 +638,26 @@ export type PropertyLease = {
   status: "active" | "ended";
 };
 
+export type PropertyRentClaim = {
+  claimId: string;
+  leaseId: string;
+  amountCents: number;
+  filedMinute: number;
+  dueMinute: number;
+  status: "open" | "resolved";
+  outcome: "recovered" | "written_off" | null;
+};
+
 export type RealEstateState = {
   properties: PropertyState[];
   leases: PropertyLease[];
   arrearsCents: number;
+  rentReceivablesCents: number;
+  rentClaims: PropertyRentClaim[];
 };
 
 export type GameState = {
-  stateVersion: 9 | 10 | 11 | 12 | 13;
+  stateVersion: 9 | 10 | 11 | 12 | 13 | 14;
   revision: number;
   clockMinute: number;
   playerId: string;
@@ -739,6 +769,37 @@ export type LeasePropertyCommand = {
   requestId: string;
   propertyId: string;
 };
+export type ListOwnedPropertyCommand = {
+  type: "listOwnedProperty";
+  requestId: string;
+  propertyId: string;
+  listed: boolean;
+};
+export type LeaseToTenantCommand = {
+  type: "leaseToTenant";
+  requestId: string;
+  propertyId: string;
+  tenantProfileId: string;
+};
+export type OccupyOwnedPropertyCommand = {
+  type: "occupyOwnedProperty";
+  requestId: string;
+  propertyId: string;
+};
+export type LeaveOwnedHomeCommand = {
+  type: "leaveOwnedHome";
+  requestId: string;
+};
+export type RepairPropertyCommand = {
+  type: "repairProperty";
+  requestId: string;
+  propertyId: string;
+};
+export type FilePropertyRentClaimCommand = {
+  type: "filePropertyRentClaim";
+  requestId: string;
+  leaseId: string;
+};
 
 export type PayPropertyArrearsCommand = {
   type: "payPropertyArrears";
@@ -750,6 +811,12 @@ export type PropertyCommand =
   | BuyPropertyCommand
   | SellPropertyCommand
   | LeasePropertyCommand
+  | ListOwnedPropertyCommand
+  | LeaseToTenantCommand
+  | OccupyOwnedPropertyCommand
+  | LeaveOwnedHomeCommand
+  | RepairPropertyCommand
+  | FilePropertyRentClaimCommand
   | PayPropertyArrearsCommand;
 
 export type EstablishBusinessCommand = {

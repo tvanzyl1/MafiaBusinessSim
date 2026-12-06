@@ -11,8 +11,16 @@ import {
   DISTRICT_POPULATION_CAP_UNITS,
 } from "../content/territory";
 import { BUSINESS_DEFINITIONS } from "../content/business";
+import {
+  PROPERTY_REPAIR_COST_PER_POINT_CENTS,
+  PROPERTY_RENT_CLAIM_FEE_CENTS,
+  RENTAL_TENANT_PROFILES,
+} from "../content/propertyPortfolio";
 import type { PropertyCommand } from "../engine";
-import { currentPropertyPriceCents } from "../engine/marketPricing";
+import {
+  currentOwnedPropertyValueCents,
+  currentPropertyPriceCents,
+} from "../engine/marketPricing";
 import { propertyDefinitionForState } from "../engine/propertyCatalog";
 import { playerLeaseAvailability } from "../engine/realEstate";
 import type { SaveEnvelope } from "../persistence/save";
@@ -197,6 +205,9 @@ export function Properties({
   onCommand: (command: PropertyAction) => void;
   onDevelop: (propertyId: string) => void;
 }) {
+  const [tenantChoices, setTenantChoices] = useState<Record<string, string>>(
+    {},
+  );
   const state = envelope.gameState;
   const selectedDistrict = DISTRICT_DEFINITIONS.find(
     (district) => district.id === selectedDistrictId,
@@ -291,6 +302,36 @@ export function Properties({
             (entry) => entry.id === activeBusiness?.definitionId,
           );
           const isOwner = property.ownerId === state.playerId;
+          const isResidential =
+            currentDefinition.propertyTypeId === "property-type.residential";
+          const propertyClaims = state.realEstate.rentClaims.filter((claim) =>
+            state.realEstate.leases.some(
+              (entry) =>
+                entry.leaseId === claim.leaseId &&
+                entry.propertyId === definition.id,
+            ),
+          );
+          const landlordLease = [...state.realEstate.leases]
+            .reverse()
+            .find(
+              (entry) =>
+                entry.propertyId === definition.id &&
+                entry.landlordId === state.playerId &&
+                entry.arrearsCents > 0,
+            );
+          const openClaimForLease = landlordLease
+            ? propertyClaims.find(
+                (claim) =>
+                  claim.leaseId === landlordLease.leaseId &&
+                  claim.status === "open",
+              )
+            : undefined;
+          const propertyMarketValueCents = isOwner
+            ? currentOwnedPropertyValueCents(state, property)
+            : 0;
+          const propertySaleEstimateCents = Math.floor(
+            (propertyMarketValueCents * 8_500) / 10_000,
+          );
           const ownerOrganization = state.organizationState.organizations.find(
             (organization) => organization.organizationId === property.ownerId,
           );
@@ -345,6 +386,30 @@ export function Properties({
                   <dt>Daily rent</dt>
                   <dd>{formatMoney(definition.dailyRentCents)}</dd>
                 </div>
+                {isOwner && (
+                  <>
+                    <div>
+                      <dt>Estimated market value</dt>
+                      <dd>{formatMoney(propertyMarketValueCents)}</dd>
+                    </div>
+                    <div>
+                      <dt>Book value</dt>
+                      <dd>{formatMoney(property.bookValueCents)}</dd>
+                    </div>
+                    <div>
+                      <dt>Condition</dt>
+                      <dd>
+                        {property.condition}%
+                        {property.condition < 100 && (
+                          <span className="property-condition-warning">
+                            {" "}
+                            · maintenance needed
+                          </span>
+                        )}
+                      </dd>
+                    </div>
+                  </>
+                )}
               </dl>
               {lease && (
                 <div className="property-occupancy" role="status">
@@ -391,6 +456,154 @@ export function Properties({
               {isOwner ? (
                 <div className="property-actions">
                   <p className="muted">You own this property.</p>
+                  {isResidential && (
+                    <button
+                      type="button"
+                      disabled={
+                        loading ||
+                        state.personal.homePropertyId === definition.id
+                      }
+                      onClick={() =>
+                        onCommand({
+                          type: "occupyOwnedProperty",
+                          propertyId: definition.id,
+                        })
+                      }
+                    >
+                      {state.personal.homePropertyId === definition.id
+                        ? "Your current home"
+                        : "Make this my home"}
+                    </button>
+                  )}
+                  {state.personal.homePropertyId === definition.id && (
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => onCommand({ type: "leaveOwnedHome" })}
+                    >
+                      Move back to rented housing
+                    </button>
+                  )}
+                  {property.condition < 100 && (
+                    <button
+                      type="button"
+                      disabled={
+                        loading ||
+                        cash <
+                          (100 - property.condition) *
+                            PROPERTY_REPAIR_COST_PER_POINT_CENTS
+                      }
+                      onClick={() =>
+                        onCommand({
+                          type: "repairProperty",
+                          propertyId: definition.id,
+                        })
+                      }
+                    >
+                      Repair to full ·{" "}
+                      {formatMoney(
+                        (100 - property.condition) *
+                          PROPERTY_REPAIR_COST_PER_POINT_CENTS,
+                      )}
+                    </button>
+                  )}
+                  {!lease && !activeBusiness && !developmentProject && (
+                    <div className="property-rental-controls">
+                      <button
+                        type="button"
+                        disabled={
+                          loading ||
+                          state.personal.homePropertyId === definition.id
+                        }
+                        onClick={() =>
+                          onCommand({
+                            type: "listOwnedProperty",
+                            propertyId: definition.id,
+                            listed: !property.forLease,
+                          })
+                        }
+                      >
+                        {property.forLease
+                          ? "Remove rental listing"
+                          : "Offer for rent"}
+                      </button>
+                      {property.forLease && (
+                        <>
+                          <label htmlFor={`tenant-profile-${definition.id}`}>
+                            Tenant applicant
+                          </label>
+                          <select
+                            id={`tenant-profile-${definition.id}`}
+                            value={
+                              tenantChoices[definition.id] ??
+                              RENTAL_TENANT_PROFILES[0]!.id
+                            }
+                            onChange={(event) =>
+                              setTenantChoices((current) => ({
+                                ...current,
+                                [definition.id]: event.target.value,
+                              }))
+                            }
+                          >
+                            {RENTAL_TENANT_PROFILES.map((profile) => (
+                              <option key={profile.id} value={profile.id}>
+                                {profile.name} · {profile.description}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            disabled={loading}
+                            onClick={() =>
+                              onCommand({
+                                type: "leaseToTenant",
+                                propertyId: definition.id,
+                                tenantProfileId:
+                                  tenantChoices[definition.id] ??
+                                  RENTAL_TENANT_PROFILES[0]!.id,
+                              })
+                            }
+                          >
+                            Accept tenant · 14 day lease
+                          </button>
+                          <p className="muted">
+                            Tenant pays a refundable {LEASE_DEPOSIT_DAYS}-day
+                            deposit held in escrow.
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  )}
+                  {landlordLease && (
+                    <div className="property-occupancy" role="status">
+                      <strong>
+                        Tenant rent overdue ·{" "}
+                        {formatMoney(landlordLease.arrearsCents)}
+                      </strong>
+                      {openClaimForLease ? (
+                        <span>
+                          Rent claim pending · resolves Day{" "}
+                          {dayNumber(openClaimForLease.dueMinute)}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={
+                            loading || cash < PROPERTY_RENT_CLAIM_FEE_CENTS
+                          }
+                          onClick={() =>
+                            onCommand({
+                              type: "filePropertyRentClaim",
+                              leaseId: landlordLease.leaseId,
+                            })
+                          }
+                        >
+                          File civil rent claim ·{" "}
+                          {formatMoney(PROPERTY_RENT_CLAIM_FEE_CENTS)}
+                        </button>
+                      )}
+                    </div>
+                  )}
                   {isDevelopmentSite && (
                     <button
                       type="button"
@@ -412,15 +625,12 @@ export function Properties({
                     type="button"
                     disabled={loading}
                     onClick={() => {
-                      const salePrice = Math.floor(
-                        (property.bookValueCents * 8_500) / 10_000,
-                      );
                       if (
                         window.confirm(
                           "Sell " +
                             definition.name +
                             " for " +
-                            formatMoney(salePrice) +
+                            formatMoney(propertySaleEstimateCents) +
                             "? Any active tenant will remain in place.",
                         )
                       )
@@ -430,7 +640,7 @@ export function Properties({
                         });
                     }}
                   >
-                    Sell property
+                    Sell · estimate {formatMoney(propertySaleEstimateCents)}
                   </button>
                 </div>
               ) : (

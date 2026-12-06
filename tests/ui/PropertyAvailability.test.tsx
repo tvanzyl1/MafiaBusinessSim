@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
-import { createInitialState } from "../../src/engine";
+import { describe, expect, it, vi } from "vitest";
+import { createInitialState, execute } from "../../src/engine";
 import type { GameState } from "../../src/engine";
 import type { SaveEnvelope } from "../../src/persistence/save";
 import { Businesses } from "../../src/ui/BusinessApps";
@@ -46,6 +46,62 @@ function businesses(state: GameState) {
 }
 
 describe("M17 property and business availability explanations", () => {
+  it("shows owned-home, rental, repair, and current-value choices on a purchased flat", () => {
+    const created = createInitialState({
+      seed: 21_021,
+      startingCashCents: 2_000_000,
+    });
+    if (!created.ok) throw new Error(created.error.message);
+    const purchased = execute(created.value, {
+      type: "buyProperty",
+      requestId: "ui:m21:buy-flat",
+      propertyId: "property.southside-corner-flat",
+    });
+    if (!purchased.ok) throw new Error(purchased.error.message);
+    const state: GameState = {
+      ...purchased.value,
+      realEstate: {
+        ...purchased.value.realEstate,
+        properties: purchased.value.realEstate.properties.map((property) =>
+          property.propertyId === "property.southside-corner-flat"
+            ? { ...property, condition: 85 }
+            : property,
+        ),
+      },
+    };
+    const onCommand = vi.fn();
+    render(
+      <Properties
+        envelope={envelope(state)}
+        selectedDistrictId="district.southside"
+        onSelectDistrict={() => undefined}
+        loading={false}
+        onCommand={onCommand}
+        onDevelop={() => undefined}
+      />,
+    );
+
+    const card = screen
+      .getByRole("heading", { name: "Palm Court Flat" })
+      .closest("article");
+    expect(card).not.toBeNull();
+    expect(
+      within(card!).getByText("Estimated market value"),
+    ).toBeInTheDocument();
+    expect(within(card!).getByText("Book value")).toBeInTheDocument();
+    expect(within(card!).getByText(/85%/)).toBeInTheDocument();
+    expect(within(card!).getByText(/maintenance needed/)).toBeInTheDocument();
+    expect(
+      within(card!).getByRole("button", { name: "Make this my home" }),
+    ).toBeEnabled();
+    expect(
+      within(card!).getByRole("button", { name: "Offer for rent" }),
+    ).toBeEnabled();
+    expect(
+      within(card!).getByRole("button", { name: /Repair to full/ }),
+    ).toBeEnabled();
+  });
+
   it("shows a lease for vacant rival premises on Standard without offering a purchase", () => {
     const state = initialState();
     const faction = state.organizationState.organizations.find(
@@ -142,6 +198,7 @@ describe("M17 property and business availability explanations", () => {
             landlordId: "owner.market",
             tenantId: "tenant.ui",
             tenantName: "Market Tailor",
+            tenantProfileId: null,
             dailyRentCents: 3_200,
             startedMinute: 0,
             endsAtMinute: 14 * 1_440,

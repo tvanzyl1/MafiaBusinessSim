@@ -11,7 +11,10 @@ import {
   settleDailyExpenseTask,
   settleOperationTask,
 } from "./personal";
-import { settlePropertyRentTask } from "./realEstate";
+import {
+  settlePropertyRentTask,
+  settlePropertyRentClaimTask,
+} from "./realEstate";
 import { settleBusinessHourBatch } from "./businesses";
 import { settleEmployeePayrollTask, settleSupplyRunTask } from "./workforce";
 import {
@@ -234,37 +237,39 @@ export function advanceTime(
             ? refreshJobOffers(draft, task)
             : task.kind === "property_rent"
               ? settlePropertyRentTask(draft, task)
-              : task.kind === "employee_payroll"
-                ? settleEmployeePayrollTask(draft, task)
-                : task.kind === "supply_run_completion"
-                  ? settleSupplyRunTask(draft, task)
-                  : task.kind === "event_check"
-                    ? settleEventCheckTask(
-                        draft,
-                        task,
-                        options.offline ?? false,
-                      )
-                    : task.kind === "event_deadline"
-                      ? settleEventDeadlineTask(
+              : task.kind === "property_rent_claim_resolution"
+                ? settlePropertyRentClaimTask(draft, task)
+                : task.kind === "employee_payroll"
+                  ? settleEmployeePayrollTask(draft, task)
+                  : task.kind === "supply_run_completion"
+                    ? settleSupplyRunTask(draft, task)
+                    : task.kind === "event_check"
+                      ? settleEventCheckTask(
                           draft,
-                          task.eventId,
-                          task.dueMinute,
+                          task,
+                          options.offline ?? false,
                         )
-                      : task.kind === "rival_decision"
-                        ? settleRivalDecisionTask(draft, task)
-                        : task.kind === "territory_update"
-                          ? settleTerritoryUpdateTask(draft, task)
-                          : task.kind === "development_completion"
-                            ? settleDevelopmentCompletionTask(draft, task)
-                            : task.kind === "heat_recovery"
-                              ? settleHeatRecoveryTask(draft, task)
-                              : task.kind === "management_review"
-                                ? settleManagementReviewTask(draft, task)
-                                : task.kind === "campaign_review"
-                                  ? settleCampaignReviewTask(draft, task)
-                                  : task.kind === "loan_installment"
-                                    ? settleLoanInstallmentTask(draft, task)
-                                    : settlePoliceClosureTask(draft, task);
+                      : task.kind === "event_deadline"
+                        ? settleEventDeadlineTask(
+                            draft,
+                            task.eventId,
+                            task.dueMinute,
+                          )
+                        : task.kind === "rival_decision"
+                          ? settleRivalDecisionTask(draft, task)
+                          : task.kind === "territory_update"
+                            ? settleTerritoryUpdateTask(draft, task)
+                            : task.kind === "development_completion"
+                              ? settleDevelopmentCompletionTask(draft, task)
+                              : task.kind === "heat_recovery"
+                                ? settleHeatRecoveryTask(draft, task)
+                                : task.kind === "management_review"
+                                  ? settleManagementReviewTask(draft, task)
+                                  : task.kind === "campaign_review"
+                                    ? settleCampaignReviewTask(draft, task)
+                                    : task.kind === "loan_installment"
+                                      ? settleLoanInstallmentTask(draft, task)
+                                      : settlePoliceClosureTask(draft, task);
     if (!processed.ok)
       return fail(state, processed.error.code, processed.error.message);
     draft = processed.value;

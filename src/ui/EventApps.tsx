@@ -1,4 +1,5 @@
 import { EVENT_DEFINITIONS } from "../content/events";
+import { PROPERTY_DEFINITIONS } from "../content/city";
 import type { EventCommand } from "../engine";
 import type { SaveEnvelope } from "../persistence/save";
 
@@ -182,7 +183,7 @@ export function Legal({
   loading: boolean;
   onCommand: (command: EventAction) => void;
 }) {
-  const { eventSystem, accounts } = envelope.gameState;
+  const { eventSystem, accounts, realEstate } = envelope.gameState;
   const cases = eventSystem.investigations.filter(
     (item) => item.status === "active",
   );
@@ -255,6 +256,50 @@ export function Legal({
               </div>
             </article>
           ))
+        )}
+      </div>
+      <h2>Tenant rent claims</h2>
+      <div className="job-list">
+        {realEstate.rentClaims.length === 0 ? (
+          <article className="panel job-card">
+            <h3>No rent claims</h3>
+            <p>Unpaid tenant rent can be referred here from Properties.</p>
+          </article>
+        ) : (
+          [...realEstate.rentClaims].reverse().map((claim) => {
+            const lease = realEstate.leases.find(
+              (entry) => entry.leaseId === claim.leaseId,
+            );
+            const property = lease
+              ? realEstate.properties.find(
+                  (entry) => entry.propertyId === lease.propertyId,
+                )
+              : undefined;
+            const definition = property
+              ? PROPERTY_DEFINITIONS.find(
+                  (entry) => entry.id === property.propertyId,
+                )
+              : undefined;
+            return (
+              <article className="panel job-card" key={claim.claimId}>
+                <p className="eyebrow">
+                  {claim.status === "open"
+                    ? `PENDING · RESOLVES DAY ${Math.floor(claim.dueMinute / 1_440) + 1}`
+                    : `RESOLVED · ${claim.outcome === "recovered" ? "RENT RECOVERED" : "DEBT WRITTEN OFF"}`}
+                </p>
+                <h3>
+                  {definition?.name ?? "Property"} ·{" "}
+                  {lease?.tenantName ?? "Former tenant"}
+                </h3>
+                <p>Claimed amount: {formatMoney(claim.amountCents)}</p>
+                <p>
+                  {claim.status === "open"
+                    ? "The civil claim is being reviewed. Its result is seeded and will settle on the city clock."
+                    : "The claim has been settled once and recorded in the ledger."}
+                </p>
+              </article>
+            );
+          })
         )}
       </div>
     </section>

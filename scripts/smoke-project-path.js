@@ -96,7 +96,7 @@ try {
   }));
 
   assert.equal(manifest.appVersion, "1.0.0");
-  assert.equal(manifest.schemaVersion, 13);
+  assert.equal(manifest.schemaVersion, 14);
   assert(manifest.buildId, "version.json must include a build ID");
   assert(
     pageDetails.assetUrls.length >= 2 &&
@@ -107,7 +107,7 @@ try {
   );
   assert(
     pageDetails.footer.includes(
-      `APP 1.0.0 · BUILD ${manifest.buildId} · SCHEMA 13`,
+      `APP 1.0.0 · BUILD ${manifest.buildId} · SCHEMA 14`,
     ),
     "The running app must display the manifest-matched release versions",
   );

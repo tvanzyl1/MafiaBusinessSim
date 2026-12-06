@@ -4,6 +4,8 @@ import { ORGANIZATION_DEFINITIONS } from "../content/organizations";
 import {
   MAX_DISTRICT_DEMAND_BPS,
   MIN_DISTRICT_DEMAND_BPS,
+  MAX_ASSET_PRICE_INDEX_BPS,
+  MIN_ASSET_PRICE_INDEX_BPS,
   RIVAL_BUSINESS_RESTOCK_THRESHOLD_UNITS,
   RIVAL_BUSINESS_RESTOCK_UNITS,
   RIVAL_BUSINESS_WORKING_CAPITAL_CENTS,
@@ -13,6 +15,7 @@ import {
   RIVAL_MINIMUM_TREASURY_RESERVE_CENTS,
   RIVAL_STARTING_CAPITAL_CENTS,
 } from "../content/rivals";
+import { PROPERTY_MARKET_DAILY_DRIFT_BPS } from "../content/propertyPortfolio";
 import {
   BUSINESS_DEMAND_BPS_BY_DISTRICT,
   validateBusinessContent,
@@ -199,6 +202,7 @@ export function settleRivalDecisionTask(
   };
   let workforceState = state.workforceState;
   let rng = state.rng;
+  let realEstate = state.realEstate;
   if (task.dueMinute >= rivalEconomyState.nextMarketRefreshMinute) {
     for (const resourceId of Object.keys(workforceState.supplierStock).sort()) {
       workforceState = {
@@ -214,6 +218,7 @@ export function settleRivalDecisionTask(
       };
     }
     const nextDemand = { ...rivalEconomyState.districtDemandBps };
+    const nextAssetPrices = { ...rivalEconomyState.districtAssetPriceBps };
     for (const district of DISTRICT_DEFINITIONS) {
       const draw = nextUint32(rng);
       rng = draw.rng;
@@ -223,22 +228,31 @@ export function settleRivalDecisionTask(
         MIN_DISTRICT_DEMAND_BPS,
         MAX_DISTRICT_DEMAND_BPS,
       );
+      const marketDrawValue = Math.floor(draw.value / 201);
+      const marketDrift =
+        (marketDrawValue % (PROPERTY_MARKET_DAILY_DRIFT_BPS * 2 + 1)) -
+        PROPERTY_MARKET_DAILY_DRIFT_BPS;
+      nextAssetPrices[district.id] = clamp(
+        (nextAssetPrices[district.id] ?? 10_000) + marketDrift,
+        MIN_ASSET_PRICE_INDEX_BPS,
+        MAX_ASSET_PRICE_INDEX_BPS,
+      );
     }
-    const nextAssetPrices = Object.fromEntries(
-      DISTRICT_DEFINITIONS.map((district) => {
-        const ownedParcels = state.realEstate.properties.filter(
-          (property) =>
-            PROPERTY_DEFINITIONS.find(
-              (definition) => definition.id === property.propertyId,
-            )?.districtId === district.id &&
-            (property.ownerId === state.playerId ||
-              ORGANIZATION_DEFINITIONS.some(
-                (definition) => definition.organizationId === property.ownerId,
-              )),
-        ).length;
-        return [district.id, Math.min(15_000, 10_000 + ownedParcels * 100)];
-      }),
-    );
+    const wearDay = Math.floor(task.dueMinute / MINUTES_PER_DAY);
+    realEstate =
+      wearDay % 7 === 0
+        ? {
+            ...realEstate,
+            properties: realEstate.properties.map((property) =>
+              property.ownerId === state.playerId
+                ? {
+                    ...property,
+                    condition: Math.max(0, property.condition - 1),
+                  }
+                : property,
+            ),
+          }
+        : state.realEstate;
     rivalEconomyState = {
       ...rivalEconomyState,
       nextMarketRefreshMinute:
@@ -268,6 +282,7 @@ export function settleRivalDecisionTask(
       nextId: state.nextId + 1,
       rivalEconomyState,
       workforceState,
+      realEstate,
       scheduledTasks: [
         ...state.scheduledTasks.filter((entry) => entry.id !== task.id),
         nextTask,

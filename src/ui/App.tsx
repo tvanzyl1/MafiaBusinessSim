@@ -54,6 +54,7 @@ import {
   JOB_DEFINITIONS,
   VEHICLE_DEFINITIONS,
 } from "../content/personal";
+import { PROPERTY_DEFINITIONS } from "../content/city";
 
 type UpdateManifest = {
   appVersion: string;
@@ -1636,11 +1637,13 @@ function Banking({
   const personal = state.personal;
   const cash = state.accounts["account.player.cash"]?.balanceCents ?? 0;
   const baseHousing = HOUSING_DEFINITIONS[personal.housingId];
-  const rentCents = getDailyExpenseAmountCents(
-    personal.housingId,
-    personal.difficulty,
-    "rent",
-  );
+  const rentCents = personal.homePropertyId
+    ? 0
+    : getDailyExpenseAmountCents(
+        personal.housingId,
+        personal.difficulty,
+        "rent",
+      );
   const livingCents = getDailyExpenseAmountCents(
     personal.housingId,
     personal.difficulty,
@@ -1756,7 +1759,13 @@ function Banking({
       </div>
       <div className="panel settings-panel">
         <h2>Daily expenses</h2>
-        <p>{baseHousing.name}</p>
+        <p>
+          {personal.homePropertyId
+            ? (PROPERTY_DEFINITIONS.find(
+                (property) => property.id === personal.homePropertyId,
+              )?.name ?? "Owned residence")
+            : baseHousing.name}
+        </p>
         <ul>
           <li>Rent: {formatMoney(rentCents)} per day</li>
           <li>Basic living costs: {formatMoney(livingCents)} per day</li>

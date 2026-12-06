@@ -149,11 +149,13 @@ export function getDashboardCashOutlook(
 ): DashboardCashOutlook {
   const report = getFinancialReport(state);
   const totalArrearsCents = report.otherArrearsCents + report.loanArrearsCents;
-  const rentCents = getDailyExpenseAmountCents(
-    state.personal.housingId,
-    state.personal.difficulty,
-    "rent",
-  );
+  const rentCents = state.personal.homePropertyId
+    ? 0
+    : getDailyExpenseAmountCents(
+        state.personal.housingId,
+        state.personal.difficulty,
+        "rent",
+      );
   const livingCents = getDailyExpenseAmountCents(
     state.personal.housingId,
     state.personal.difficulty,
@@ -188,6 +190,7 @@ function getScheduledObligations(state: GameState): ScheduledObligation[] {
       continue;
 
     if (task.kind === "daily_expense") {
+      if (task.expense === "rent" && state.personal.homePropertyId) continue;
       const amountCents = getDailyExpenseAmountCents(
         state.personal.housingId,
         state.personal.difficulty,

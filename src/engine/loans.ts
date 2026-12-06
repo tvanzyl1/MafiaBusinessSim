@@ -1,6 +1,7 @@
 import { recordLedgerTransaction } from "./ledger";
 import { hasAppliedRequestId } from "./workingCollections";
 import { findArchivedTransaction } from "./journalArchive";
+import { currentOwnedPropertyValueCents } from "./marketPricing";
 import type {
   GameState,
   LoanCommand,
@@ -455,15 +456,31 @@ export function getFinancialReport(state: GameState): FinancialReport {
       sum + Math.max(0, -(state.accounts[accountId]?.balanceCents ?? 0)),
     0,
   );
-  const assetValueCents = [
-    "account.asset.vehicles",
-    "account.asset.properties",
-    "account.asset.business_equipment",
-    "account.asset.business_inventory",
-    "account.asset.lease_deposits",
-  ].reduce(
-    (sum, accountId) => sum + (state.accounts[accountId]?.balanceCents ?? 0),
+  const assetValueCents =
+    [
+      "account.asset.vehicles",
+      "account.asset.business_equipment",
+      "account.asset.business_inventory",
+      "account.asset.lease_deposits",
+      "account.asset.property_rent_receivable",
+      "account.asset.property_tenant_deposit_escrow",
+    ].reduce(
+      (sum, accountId) => sum + (state.accounts[accountId]?.balanceCents ?? 0),
+      0,
+    ) +
+    state.realEstate.properties
+      .filter((property) => property.ownerId === state.playerId)
+      .reduce(
+        (sum, property) =>
+          sum + currentOwnedPropertyValueCents(state, property),
+        0,
+      );
+  const tenantDepositLiabilityCents = Math.max(
     0,
+    -(
+      state.accounts["account.liability.property_tenant_deposits"]
+        ?.balanceCents ?? 0
+    ),
   );
   const endingCashCents =
     state.accounts[CASH_ACCOUNT]!.balanceCents +
@@ -488,6 +505,7 @@ export function getFinancialReport(state: GameState): FinancialReport {
     estimatedNetWorthCents:
       endingCashCents +
       assetValueCents -
+      tenantDepositLiabilityCents -
       loanPrincipalCents -
       loanArrearsCents -
       otherArrearsCents,

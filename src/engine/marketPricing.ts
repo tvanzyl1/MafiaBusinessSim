@@ -4,8 +4,9 @@ import {
 } from "../content/rivals";
 import { SUPPLIER_STOCK_UNITS } from "../content/workforce";
 import type { BusinessDefinition } from "../content/business";
-import type { PropertyDefinition } from "../content/city";
+import { PROPERTY_DEFINITIONS, type PropertyDefinition } from "../content/city";
 import type { GameState } from "./types";
+import type { PropertyState } from "./types";
 
 export function currentPropertyPriceCents(
   state: GameState,
@@ -16,6 +17,30 @@ export function currentPropertyPriceCents(
     10_000;
   return Math.floor((definition.purchasePriceCents * index) / 10_000);
 }
+
+export function currentOwnedPropertyValueCents(
+  state: GameState,
+  property: PropertyState,
+): number {
+  const definition = PROPERTY_DEFINITIONS_BY_ID.get(property.propertyId);
+  if (!definition || property.bookValueCents <= 0) return 0;
+  const currentIndex =
+    state.rivalEconomyState.districtAssetPriceBps[definition.districtId] ??
+    10_000;
+  const acquisitionIndex = property.purchaseMarketIndexBps || 10_000;
+  const value =
+    (BigInt(property.bookValueCents) *
+      BigInt(currentIndex) *
+      BigInt(property.condition)) /
+    (BigInt(acquisitionIndex) * 100n);
+  return value > BigInt(Number.MAX_SAFE_INTEGER)
+    ? Number.MAX_SAFE_INTEGER
+    : Number(value);
+}
+
+const PROPERTY_DEFINITIONS_BY_ID = new Map(
+  PROPERTY_DEFINITIONS.map((definition) => [definition.id, definition]),
+);
 
 export function currentSupplyUnitPriceCents(
   state: GameState,

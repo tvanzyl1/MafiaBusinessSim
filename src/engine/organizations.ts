@@ -160,6 +160,8 @@ export function initializeFactionProperties(
       forSale: false,
       forLease: false,
       bookValueCents: propertyDefinition.purchasePriceCents,
+      condition: 100,
+      purchaseMarketIndexBps: 10_000,
       developedTypeId: null,
     });
     totalPropertyValueCents += propertyDefinition.purchasePriceCents;

@@ -164,7 +164,7 @@ describe("M10 rival economy and market", () => {
       (property) => property.id === "property.southside-market-stall",
     )!;
     expect(currentPropertyPriceCents(first.value, southsideMarket)).toBe(
-      656_500,
+      650_000,
     );
     const beforeRejectedAttempt = canonicalState(first.value);
     const second = executeFactionPropertyPurchase(

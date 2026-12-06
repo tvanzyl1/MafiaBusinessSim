@@ -108,6 +108,11 @@ export function createInitialState(options: {
       currency: "USD" as const,
       balanceCents: 0,
     },
+    "account.asset.property_tenant_deposit_escrow": {
+      id: "account.asset.property_tenant_deposit_escrow",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
     "account.player.property_arrears": {
       id: "account.player.property_arrears",
       currency: "USD" as const,
@@ -120,6 +125,36 @@ export function createInitialState(options: {
     },
     "account.expense.property_sale_loss": {
       id: "account.expense.property_sale_loss",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
+    "account.income.property_sale_gain": {
+      id: "account.income.property_sale_gain",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
+    "account.asset.property_rent_receivable": {
+      id: "account.asset.property_rent_receivable",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
+    "account.liability.property_tenant_deposits": {
+      id: "account.liability.property_tenant_deposits",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
+    "account.expense.property_rent_receivable_writeoff": {
+      id: "account.expense.property_rent_receivable_writeoff",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
+    "account.expense.property_maintenance": {
+      id: "account.expense.property_maintenance",
+      currency: "USD" as const,
+      balanceCents: 0,
+    },
+    "account.expense.property_legal": {
+      id: "account.expense.property_legal",
       currency: "USD" as const,
       balanceCents: 0,
     },
@@ -210,7 +245,7 @@ export function createInitialState(options: {
   const organizationRuntime = initializeOrganizationState();
 
   const initial: GameState = {
-    stateVersion: 13,
+    stateVersion: 14,
     revision: 0,
     clockMinute: 0,
     playerId,
@@ -292,6 +327,6 @@ export function createInitialState(options: {
   if (!management.ok) return management;
   const campaign = initializeCampaign(management.value);
   return campaign.ok
-    ? { ok: true, value: { ...campaign.value, stateVersion: 13 } }
+    ? { ok: true, value: { ...campaign.value, stateVersion: 14 } }
     : campaign;
 }

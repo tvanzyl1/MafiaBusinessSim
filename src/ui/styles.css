@@ -1032,6 +1032,10 @@ h2 {
 .property-occupancy small {
   color: var(--muted);
 }
+.property-condition-warning {
+  color: var(--gold);
+  font-size: 0.85em;
+}
 .property-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1040,6 +1044,29 @@ h2 {
 }
 .property-actions p {
   flex-basis: 100%;
+  margin: 0;
+}
+.property-rental-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--line);
+}
+.property-rental-controls select {
+  min-width: 0;
+  min-height: 2.65rem;
+  max-width: 100%;
+  padding: 0.45rem;
+  color: var(--text);
+  background: var(--background);
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+}
+.property-rental-controls p {
+  grid-column: 1 / -1;
   margin: 0;
 }
 .property-arrears {

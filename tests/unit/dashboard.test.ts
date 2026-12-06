@@ -259,6 +259,7 @@ describe("M20 dashboard projections", () => {
         landlordId: "owner-private",
         tenantId: state.playerId,
         tenantName: state.personal.playerName,
+        tenantProfileId: null,
         dailyRentCents: 3_600,
         startedMinute: 0,
         endsAtMinute: 30_000,

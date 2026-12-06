@@ -23,10 +23,11 @@ import { validateCampaignState } from "./campaign";
 import { validateLoanState } from "./loans";
 import { hasAppliedRequestId } from "./workingCollections";
 import type { JournalTransaction } from "./types";
+import { RENTAL_TENANT_PROFILES } from "../content/propertyPortfolio";
 
 export function validateState(state: GameState): Result<true> {
   if (
-    state.stateVersion !== 13 ||
+    state.stateVersion !== 14 ||
     !Number.isSafeInteger(state.revision) ||
     state.revision < 0 ||
     !Number.isSafeInteger(state.clockMinute) ||
@@ -229,6 +230,13 @@ export function validateState(state: GameState): Result<true> {
             lease.leaseId === task.leaseId &&
             lease.status === "active" &&
             lease.nextRentMinute === task.dueMinute,
+        )) ||
+      (task.kind === "property_rent_claim_resolution" &&
+        !state.realEstate.rentClaims.some(
+          (claim) =>
+            claim.claimId === task.claimId &&
+            claim.status === "open" &&
+            claim.dueMinute === task.dueMinute,
         )) ||
       (task.kind === "business_hour" &&
         !state.businessState.businesses.some(
@@ -435,7 +443,10 @@ function validateRealEstateState(state: GameState): boolean {
     validateCityContent().length > 0 ||
     realEstate.properties.length !== PROPERTY_DEFINITIONS.length ||
     !Number.isSafeInteger(realEstate.arrearsCents) ||
-    realEstate.arrearsCents < 0
+    realEstate.arrearsCents < 0 ||
+    !Number.isSafeInteger(realEstate.rentReceivablesCents) ||
+    realEstate.rentReceivablesCents < 0 ||
+    !Array.isArray(realEstate.rentClaims)
   )
     return false;
 
@@ -465,6 +476,12 @@ function validateRealEstateState(state: GameState): boolean {
       typeof property.forLease !== "boolean" ||
       !Number.isSafeInteger(property.bookValueCents) ||
       property.bookValueCents < 0 ||
+      !Number.isSafeInteger(property.condition) ||
+      property.condition < 0 ||
+      property.condition > 100 ||
+      !Number.isSafeInteger(property.purchaseMarketIndexBps) ||
+      property.purchaseMarketIndexBps < 8_000 ||
+      property.purchaseMarketIndexBps > 15_000 ||
       (property.developedTypeId !== null &&
         (!isDevelopmentProperty(property.propertyId) ||
           property.developedTypeId !== "property-type.commercial")) ||
@@ -476,8 +493,10 @@ function validateRealEstateState(state: GameState): boolean {
         property.bookValueCents !== 0) ||
       (organizationOwnerIds.has(property.ownerId) &&
         property.bookValueCents <= 0) ||
+      (property.ownerId === state.playerId && property.forSale) ||
       (property.ownerId === state.playerId &&
-        (property.forSale || property.forLease))
+        property.forLease &&
+        state.personal.homePropertyId === property.propertyId)
     )
       return false;
     properties.set(property.propertyId, property);
@@ -498,6 +517,8 @@ function validateRealEstateState(state: GameState): boolean {
   const activePropertyIds = new Set<string>();
   let totalArrearsCents = 0;
   let heldDepositCents = 0;
+  let tenantDepositEscrowCents = 0;
+  let rentReceivableCents = 0;
   for (const lease of realEstate.leases) {
     const definition = PROPERTY_DEFINITIONS.find(
       (entry) => entry.id === lease.propertyId,
@@ -520,7 +541,17 @@ function validateRealEstateState(state: GameState): boolean {
       !lease.tenantId.trim() ||
       lease.tenantId === lease.landlordId ||
       !lease.tenantName.trim() ||
-      !tenantIsKnown ||
+      (!tenantIsKnown &&
+        !RENTAL_TENANT_PROFILES.some(
+          (profile) =>
+            profile.id === lease.tenantProfileId &&
+            profile.id === lease.tenantId &&
+            profile.name === lease.tenantName,
+        )) ||
+      (lease.tenantProfileId !== null &&
+        !RENTAL_TENANT_PROFILES.some(
+          (profile) => profile.id === lease.tenantProfileId,
+        )) ||
       !Number.isSafeInteger(lease.dailyRentCents) ||
       lease.dailyRentCents <= 0 ||
       !Number.isSafeInteger(lease.startedMinute) ||
@@ -554,12 +585,23 @@ function validateRealEstateState(state: GameState): boolean {
       if (lease.tenantId === state.playerId) {
         heldDepositCents += lease.depositHeldCents;
         if (!Number.isSafeInteger(heldDepositCents)) return false;
+      } else if (
+        lease.landlordId === state.playerId &&
+        lease.tenantProfileId !== null
+      ) {
+        tenantDepositEscrowCents += lease.depositHeldCents;
+        if (!Number.isSafeInteger(tenantDepositEscrowCents)) return false;
       }
     } else if (lease.depositHeldCents !== 0) {
       return false;
     }
-    totalArrearsCents += lease.arrearsCents;
-    if (!Number.isSafeInteger(totalArrearsCents)) return false;
+    if (lease.tenantId === state.playerId) {
+      totalArrearsCents += lease.arrearsCents;
+      if (!Number.isSafeInteger(totalArrearsCents)) return false;
+    } else if (lease.landlordId === state.playerId && lease.tenantProfileId) {
+      rentReceivableCents += lease.arrearsCents;
+      if (!Number.isSafeInteger(rentReceivableCents)) return false;
+    }
     leaseIds.add(lease.leaseId);
   }
 
@@ -569,10 +611,19 @@ function validateRealEstateState(state: GameState): boolean {
   }
   return (
     totalArrearsCents === realEstate.arrearsCents &&
+    rentReceivableCents === realEstate.rentReceivablesCents &&
     state.accounts["account.player.property_arrears"]?.balanceCents ===
       -realEstate.arrearsCents &&
     state.accounts["account.asset.lease_deposits"]?.balanceCents ===
       heldDepositCents &&
+    state.accounts["account.asset.property_tenant_deposit_escrow"]
+      ?.balanceCents === tenantDepositEscrowCents &&
+    state.accounts["account.liability.property_tenant_deposits"]
+      ?.balanceCents === -tenantDepositEscrowCents &&
+    state.accounts["account.asset.property_rent_receivable"]?.balanceCents ===
+      rentReceivableCents &&
+    validateRentClaims(state) &&
+    validateOwnedResidence(state, properties) &&
     state.accounts["account.asset.properties"]?.balanceCents ===
       ownedBookValueCents &&
     ORGANIZATION_DEFINITIONS.every((definition) => {
@@ -588,6 +639,79 @@ function validateRealEstateState(state: GameState): boolean {
   );
 }
 
+function validateRentClaims(state: GameState): boolean {
+  const claimIds = new Set<string>();
+  for (const claim of state.realEstate.rentClaims) {
+    const lease = state.realEstate.leases.find(
+      (entry) => entry.leaseId === claim.leaseId,
+    );
+    if (
+      claimIds.has(claim.claimId) ||
+      !claim.claimId.trim() ||
+      !lease ||
+      lease.landlordId !== state.playerId ||
+      !Number.isSafeInteger(claim.amountCents) ||
+      claim.amountCents <= 0 ||
+      !Number.isSafeInteger(claim.filedMinute) ||
+      claim.filedMinute < 0 ||
+      claim.filedMinute > state.clockMinute ||
+      !Number.isSafeInteger(claim.dueMinute) ||
+      claim.dueMinute <= claim.filedMinute ||
+      (claim.status !== "open" && claim.status !== "resolved") ||
+      (claim.status === "open" && claim.outcome !== null) ||
+      (claim.status === "resolved" &&
+        claim.outcome !== "recovered" &&
+        claim.outcome !== "written_off")
+    )
+      return false;
+    const tasks = state.scheduledTasks.filter(
+      (task) =>
+        task.kind === "property_rent_claim_resolution" &&
+        task.claimId === claim.claimId,
+    );
+    if (
+      (claim.status === "open" &&
+        (claim.dueMinute <= state.clockMinute ||
+          tasks.length !== 1 ||
+          tasks[0]?.dueMinute !== claim.dueMinute)) ||
+      (claim.status === "resolved" && tasks.length !== 0)
+    )
+      return false;
+    claimIds.add(claim.claimId);
+  }
+  return true;
+}
+
+function validateOwnedResidence(
+  state: GameState,
+  properties: Map<string, (typeof state.realEstate.properties)[number]>,
+): boolean {
+  const homePropertyId = state.personal.homePropertyId;
+  if (homePropertyId === null) return true;
+  const home = properties.get(homePropertyId);
+  const definition = PROPERTY_DEFINITIONS.find(
+    (entry) => entry.id === homePropertyId,
+  );
+  return Boolean(
+    home &&
+    definition?.propertyTypeId === "property-type.residential" &&
+    home.ownerId === state.playerId &&
+    !home.forLease &&
+    !state.realEstate.leases.some(
+      (lease) =>
+        lease.propertyId === homePropertyId && lease.status === "active",
+    ) &&
+    !state.businessState.businesses.some(
+      (business) =>
+        business.propertyId === homePropertyId && business.status === "active",
+    ) &&
+    !state.territoryState.developmentProjects.some(
+      (project) =>
+        project.propertyId === homePropertyId && project.status === "building",
+    ),
+  );
+}
+
 function validatePersonalState(state: GameState): boolean {
   const personal = state.personal;
   if (
@@ -599,6 +723,8 @@ function validatePersonalState(state: GameState): boolean {
       personal.difficulty,
     ) ||
     !Object.hasOwn(HOUSING_DEFINITIONS, personal.housingId) ||
+    (personal.homePropertyId !== null &&
+      typeof personal.homePropertyId !== "string") ||
     !Number.isSafeInteger(personal.arrearsCents) ||
     personal.arrearsCents < 0 ||
     !Number.isSafeInteger(personal.streetReputation) ||

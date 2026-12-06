@@ -33,6 +33,72 @@ test("navigation badges stay accessible and usable at 320 px", async ({
   expect(dimensions.pageWidth).toBeLessThanOrEqual(dimensions.viewportWidth);
 });
 
+test("owned residential property supports home and rental choices at 320 px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/");
+  await page.getByLabel("Profile name").fill("Property Owner");
+  await page.getByLabel("Difficulty").selectOption("casual");
+  await page.getByRole("button", { name: "Create local profile" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Welcome back, Property Owner" }),
+  ).toBeVisible();
+
+  const created = createInitialState({
+    seed: 21_021,
+    startingCashCents: 2_000_000,
+    playerName: "Property Owner",
+    difficulty: "casual",
+  });
+  if (!created.ok) throw new Error(created.error.message);
+  const purchased = execute(created.value, {
+    type: "buyProperty",
+    requestId: "e2e:m21:buy-flat",
+    propertyId: "property.southside-corner-flat",
+  });
+  if (!purchased.ok) throw new Error(purchased.error.message);
+  const slot = await page.evaluate(() => {
+    const entry = Object.entries(localStorage).find(([key]) =>
+      key.startsWith("neon-syndicate:slot:"),
+    );
+    if (!entry) throw new Error("Created profile save was not stored.");
+    return { key: entry[0], envelope: JSON.parse(entry[1]) };
+  });
+  slot.envelope.gameState = purchased.value;
+  slot.envelope.revision = purchased.value.revision;
+  await page.evaluate(
+    ({ key, envelope }) => localStorage.setItem(key, JSON.stringify(envelope)),
+    slot,
+  );
+  await page.reload();
+  await page.getByRole("button", { name: "Select" }).click();
+  await page.getByRole("button", { name: "Properties" }).click();
+  const flat = page
+    .locator(".property-card")
+    .filter({ hasText: "Palm Court Flat" });
+  await expect(flat.getByText("Estimated market value")).toBeVisible();
+  await flat.getByRole("button", { name: "Make this my home" }).click();
+  await expect(
+    flat.getByRole("button", { name: "Your current home" }),
+  ).toBeVisible();
+  await flat
+    .getByRole("button", { name: "Move back to rented housing" })
+    .click();
+  await flat.getByRole("button", { name: "Offer for rent" }).click();
+  await flat.getByLabel("Tenant applicant").selectOption("tenant.riskier");
+  await flat
+    .getByRole("button", { name: "Accept tenant · 14 day lease" })
+    .click();
+  await expect(flat.getByText(/^Occupied by /)).toBeVisible();
+
+  const dimensions = await page.evaluate(() => ({
+    pageWidth: document.documentElement.scrollWidth,
+    viewportWidth: innerWidth,
+  }));
+  expect(dimensions.pageWidth).toBeLessThanOrEqual(dimensions.viewportWidth);
+});
+
 test("profile creation survives reload and selection returns to the dashboard", async ({
   page,
 }) => {
@@ -109,7 +175,7 @@ test("exports a committed save and imports it into a fresh slot after preview", 
   expect(profileCount).toBe(2);
 });
 
-test("imports an M14 schema 12 profile into the release schema 13 slot", async ({
+test("imports an M14 schema 12 profile into the release schema 14 slot", async ({
   page,
 }) => {
   await page.goto("/");
@@ -145,7 +211,7 @@ test("imports an M14 schema 12 profile into the release schema 13 slot", async (
   ).toBeVisible();
   await page.getByRole("button", { name: "Settings" }).click();
   await expect(
-    page.getByText(/App 1\.0\.0 · Build .* · Save schema 13/),
+    page.getByText(/App 1\.0\.0 · Build .* · Save schema 14/),
   ).toBeVisible();
 });
 
@@ -554,7 +620,7 @@ test("shows same-origin updates and saves before the reload", async ({
       body: JSON.stringify({
         appVersion: "1.0.1",
         buildId: "next-build",
-        schemaVersion: 13,
+        schemaVersion: 14,
       }),
     }),
   );

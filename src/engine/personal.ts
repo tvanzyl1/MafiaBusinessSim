@@ -101,6 +101,7 @@ export function initializePersonalState(input: {
       streetReputation: 0,
       difficulty: input.difficulty,
       housingId: "housing.southside-apartment",
+      homePropertyId: null,
       arrearsCents: 0,
       contacts,
       offers: generated.offers,
@@ -214,6 +215,22 @@ export function settleDailyExpenseTask(
     state.personal.difficulty,
     task.expense,
   );
+  if (task.expense === "rent" && state.personal.homePropertyId) {
+    const nextDue = task.dueMinute + MINUTES_PER_DAY;
+    if (!Number.isSafeInteger(nextDue))
+      return failure("OVERFLOW", "Next rent time exceeds safe game minutes.");
+    return {
+      ok: true,
+      value: {
+        ...state,
+        nextId: state.nextId + 1,
+        scheduledTasks: [
+          ...state.scheduledTasks,
+          { ...task, id: taskId(state.nextId), dueMinute: nextDue },
+        ],
+      },
+    };
+  }
   const cash = state.accounts["account.player.cash"];
   if (!cash)
     return failure("INVALID_ACCOUNT", "Player cash account is missing.");
@@ -536,7 +553,11 @@ function changeHousing(
       appliedRequestIds: appendAppliedRequestIds(state.appliedRequestIds, [
         command.requestId,
       ]),
-      personal: { ...state.personal, housingId: command.housingId },
+      personal: {
+        ...state.personal,
+        housingId: command.housingId,
+        homePropertyId: null,
+      },
     },
   };
 }

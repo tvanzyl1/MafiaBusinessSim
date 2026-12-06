@@ -1,17 +1,17 @@
 # Development status
 
-Status: M20 accepted; next milestone not scoped.
-Active milestone: none. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M20.
+Status: M21 implementation complete; awaiting owner acceptance.
+Active milestone: M21. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M20.
 
 | Item                                   | Status                                                                                                                                                                                                                                                                                                                                                                                    |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Game concept and confirmed decisions   | Documented                                                                                                                                                                                                                                                                                                                                                                                |
 | Provisional tuning and design defaults | Documented; M15 simulation review recorded below; balance remains provisional                                                                                                                                                                                                                                                                                                             |
 | Repository/tooling                     | Implemented: Node 24 pin, npm lockfile, strict TypeScript, React/Vite/Zustand, lint/format and test scripts                                                                                                                                                                                                                                                                               |
-| Simulation and UI                      | M01 deterministic engine; M04 personal economy; M05 city/property market; M06 businesses; M07 crew/logistics; M08 events and police pressure; M09 organizations; M10 rival economies and competitive markets; M11 territory and development; M12 managers and automation; M13 campaign and achievements; M14 catalogue, loans and financial reporting; M15 bounded archives and retention |
-| Saves/migrations                       | M02 local versioned slots; migration chain through M15 schema 12→13; detailed ledger retention, monthly archive summaries and compatibility checks                                                                                                                                                                                                                                        |
+| Simulation and UI                      | M01 deterministic engine; M04 personal economy; M05 city/property market; M06 businesses; M07 crew/logistics; M08 events and police pressure; M09 organizations; M10 rival economies and competitive markets; M11 territory and development; M12 managers and automation; M13 campaign and achievements; M14 catalogue, loans and financial reporting; M15 bounded archives and retention; M21 owned homes, rentals, upkeep and market valuation |
+| Saves/migrations                       | M02 local versioned slots; migration chain through M21 schema 13→14; detailed ledger retention, monthly archive summaries and compatibility checks                                                                                                                                                                                                                                        |
 | CI and deployment                      | CI validation; manual Pages workflow deploys validated `dist` through the `github-pages` environment                                                                                                                                                                                                                                                                                      |
-| Automated tests                        | M20 `npm run validate` passed: 145 unit/UI, 25 integration/persistence, 1 simulation and 18 E2E tests, plus lint, format, typecheck, production build, project-path smoke and deployment artifact check                                                                                                                                                                                   |
+| Automated tests                        | M21 validation: 154 unit/UI, 27 integration/persistence, 2 simulation and 19 E2E tests; lint, format, typecheck, production build, project-path smoke and deployment artifact check                                                                                                                                                                                                    |
 
 ## M12 acceptance — 2026-12-05
 
@@ -178,11 +178,28 @@ Actual checks:
 - Playwright verified the dashboard at 320/390/768/1440 px, keyboard focus and no horizontal overflow. Deployment smoke reported no failed assets, console errors, or 320 px overflow.
 - `git diff --check` — exit 0. No save schema, migration, or persisted dashboard state changed. Physical-device checks were not performed. Pages was not dispatched; no deployment occurred.
 
-The production JavaScript bundle is 570.61 kB and retains Vite's >500 kB warning. P34 records the seven completed-day income window and income exclusions as proposed display defaults, not confirmed balance rules. No known M20 defects remain. No commit, push, or deployment was performed.
+The production JavaScript bundle is 570.61 kB and retains Vite's >500 kB warning. P34 records the seven completed-day income window and income exclusions as proposed display defaults, not confirmed balance rules. No known M20 defects remain. The owner reports M20 was manually committed, pushed, validated, and deployed to GitHub Pages after acceptance.
 
 ## M20 acceptance — 2026-12-06
 
-Owner accepted M20. No next milestone is scoped yet.
+Owner accepted M20. The owner reports its commit, push, validation, and GitHub Pages deployment are complete. No next milestone is scoped yet.
+
+## M21 implementation handoff — 2026-12-06
+
+M21 implementation is complete and awaits owner acceptance. Owned residential properties can become the player's single home, removing the personal housing rent charge while occupied. Vacant owned properties can be listed to NPC tenants using a predictable base-rent profile or a higher-rent seeded-risk profile. Deposits are held as a liability and escrow asset; missed rent is a receivable, and Legal now tracks paid civil rent claims with a delayed seeded recovery or write-off. Property condition wears weekly and can be repaired for a displayed, ledgered cost. A bounded seeded district price index moves over time; property cards show market estimate beside book value, and resale recognizes gain or loss without rewriting acquisition basis. Listings must be removed before sale. Existing active tenant contracts continue through owner sale as described in the UI.
+
+Save schema 13 migrates to 14. Existing properties enter at 100% condition with acquisition basis at the saved district index; old leases remain unchanged and do not receive tenant risk profiles. M20 dashboard cash outlook uses zero daily rent while the player occupies an owned home. P35 retains all property and tenant values as provisional defaults; M21 scope and deferred violence/heat consequences are recorded in C26.
+
+Files changed include engine property accounting, market updates, validation and commands; schema/save/profile/build metadata; Property Exchange, Legal, Banking and dashboard views; responsive styling; property content; unit, integration, persistence, simulation, UI and Playwright tests; and M21/docs/status/traceability updates.
+
+Actual checks:
+
+- `$env:CI='true'; npm run validate` — exit 0 after final fixes: lint, format, strict typecheck; 154 unit/UI tests across 29 files; 27 integration/persistence tests across 6 files; 2 seeded simulation tests; production build; deployment artifact and project-path smoke; and 19 Playwright E2E tests.
+- Unit and integration checks cover home rent replacement, listing/lease eligibility, deposit escrow, rent receipts and receivables, once-only civil claims, maintenance and resale accounting, schema 13→14 defaults and preserved journal, and bounded/replayable generated market ticks. Simulation covers reliable and missed-rent scenarios while the existing 30-day baseline retains its prior event and journal counts. Playwright completed the owner home/rental flow at 320 px and confirmed no horizontal overflow.
+- `npm run test:deployment` reported schema 14, hashed relative assets, no failed assets, console errors or 320 px overflow. `git diff --check` was run after edits and passed. Physical-device checks and coverage instrumentation were not run.
+- Production build reports a 592.43 kB minified JavaScript chunk (Vite's 500 kB advisory threshold); validation does not fail on the warning. No deployment or commit was performed for M21.
+
+No known failing automated checks remain. Property, market, tenant and claim balance values remain provisional and need owner review before acceptance. Stop for owner acceptance; no M22 work is authorized.
 
 ## M10 acceptance — 2026-12-05
 

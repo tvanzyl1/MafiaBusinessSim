@@ -61,4 +61,4 @@ No changes to campaign objectives, contact/job unlock rules, event or financial 
 
 ## Handoff
 
-The owner accepted M20 on 2026-12-06. See [DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md) for exact checks, responsive verification, and limitations. No next milestone is scoped.
+The owner accepted M20 and reports it was manually committed, pushed, validated, and deployed to GitHub Pages. See [DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md) for automated checks, responsive verification, and limitations. No next milestone is scoped.

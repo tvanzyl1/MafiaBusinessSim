@@ -18,14 +18,15 @@ import {
 import { initializeTerritory } from "../engine/territory";
 import { initializeManagement } from "../engine/management";
 import { initializeCampaign } from "../engine/campaign";
+import { PROPERTY_DEFINITIONS } from "../content/city";
 
 export const SAVE_FORMAT = "neon-syndicate-save";
-export const CURRENT_SCHEMA_VERSION = 13;
+export const CURRENT_SCHEMA_VERSION = 14;
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 
 export type SaveEnvelope = {
   format: typeof SAVE_FORMAT;
-  schemaVersion: 13;
+  schemaVersion: 14;
   contentVersion: string;
   gameVersion: string;
   buildId: string;
@@ -55,7 +56,7 @@ export function createEnvelope(input: {
   const envelope: SaveEnvelope = {
     format: SAVE_FORMAT,
     schemaVersion: CURRENT_SCHEMA_VERSION,
-    contentVersion: input.contentVersion ?? "13",
+    contentVersion: input.contentVersion ?? "14",
     gameVersion: __APP_VERSION__,
     buildId: __BUILD_ID__,
     profileId: input.profileId,
@@ -169,6 +170,12 @@ function migrateEnvelope(record: Record<string, unknown>): DecodeResult {
       value: record as unknown as SaveEnvelope,
       migrated: false,
     };
+  if (record.schemaVersion === 13 && record.format === SAVE_FORMAT)
+    return migrateV13ToV14({
+      ok: true,
+      value: record as unknown as SaveEnvelope,
+      migrated: false,
+    });
   if (record.schemaVersion === 0 && record.format === SAVE_FORMAT) {
     const migrated: Record<string, unknown> = {
       ...record,
@@ -738,6 +745,10 @@ function migrateV11ToV12(previous: DecodeResult): DecodeResult {
 }
 
 function migrateV12ToV13(previous: DecodeResult): DecodeResult {
+  return migrateV13ToV14(migrateV12ToV13Base(previous));
+}
+
+function migrateV12ToV13Base(previous: DecodeResult): DecodeResult {
   if (!previous.ok) return previous;
   const record = previous.value as unknown as Record<string, unknown>;
   if (!isRecord(record.gameState) || record.gameState.stateVersion !== 12)
@@ -753,12 +764,6 @@ function migrateV12ToV13(previous: DecodeResult): DecodeResult {
       pinnedTransactions: [],
     },
   } as unknown as GameState;
-  const validation = validateState(gameState);
-  if (!validation.ok)
-    return {
-      ok: false,
-      error: "M14 save cannot safely initialize M15 archives.",
-    };
   return {
     ok: true,
     value: {
@@ -766,6 +771,93 @@ function migrateV12ToV13(previous: DecodeResult): DecodeResult {
       schemaVersion: 13,
       contentVersion: "13",
       gameState,
+    } as unknown as SaveEnvelope,
+    migrated: true,
+  };
+}
+
+function migrateV13ToV14(previous: DecodeResult): DecodeResult {
+  if (!previous.ok) return previous;
+  const record = previous.value as unknown as Record<string, unknown>;
+  if (
+    !isRecord(record.gameState) ||
+    record.gameState.stateVersion !== 13 ||
+    !isRecord(record.gameState.personal) ||
+    !isRecord(record.gameState.realEstate) ||
+    !Array.isArray(record.gameState.realEstate.properties) ||
+    !Array.isArray(record.gameState.realEstate.leases) ||
+    !isRecord(record.gameState.accounts) ||
+    !isRecord(record.gameState.rivalEconomyState)
+  )
+    return { ok: false, error: "M15 game state cannot migrate to M21." };
+  const gameState = record.gameState as Record<string, unknown>;
+  const realEstateV13 = gameState.realEstate as Record<string, unknown>;
+  const personalV13 = gameState.personal as Record<string, unknown>;
+  const accountsV13 = gameState.accounts as Record<string, unknown>;
+  const economy = gameState.rivalEconomyState as Record<string, unknown>;
+  const indexes = isRecord(economy.districtAssetPriceBps)
+    ? economy.districtAssetPriceBps
+    : {};
+  const districtByProperty = new Map(
+    PROPERTY_DEFINITIONS.map((definition) => [
+      definition.id,
+      definition.districtId,
+    ]),
+  );
+  const accounts = { ...accountsV13 };
+  for (const id of [
+    "account.income.property_sale_gain",
+    "account.asset.property_rent_receivable",
+    "account.liability.property_tenant_deposits",
+    "account.asset.property_tenant_deposit_escrow",
+    "account.expense.property_maintenance",
+    "account.expense.property_legal",
+    "account.expense.property_rent_receivable_writeoff",
+  ])
+    accounts[id] ??= { id, currency: "USD", balanceCents: 0 };
+  const properties = (realEstateV13.properties as unknown[]).map((entry) => {
+    if (!isRecord(entry) || typeof entry.propertyId !== "string") return entry;
+    const districtId = districtByProperty.get(entry.propertyId);
+    const index = districtId ? indexes[districtId] : undefined;
+    return {
+      ...entry,
+      condition: 100,
+      purchaseMarketIndexBps:
+        Number.isSafeInteger(index) && Number(index) >= 8_000
+          ? Number(index)
+          : 10_000,
+    };
+  });
+  const leases = (realEstateV13.leases as unknown[]).map((entry) =>
+    isRecord(entry) ? { ...entry, tenantProfileId: null } : entry,
+  );
+  const realEstate = {
+    ...realEstateV13,
+    properties,
+    leases,
+    rentReceivablesCents: 0,
+    rentClaims: [],
+  };
+  const migratedState = {
+    ...gameState,
+    stateVersion: 14,
+    accounts,
+    personal: { ...personalV13, homePropertyId: null },
+    realEstate,
+  } as unknown as GameState;
+  const validation = validateState(migratedState);
+  if (!validation.ok)
+    return {
+      ok: false,
+      error: "M15 save cannot safely initialize property ownership records.",
+    };
+  return {
+    ok: true,
+    value: {
+      ...record,
+      schemaVersion: 14,
+      contentVersion: "14",
+      gameState: migratedState,
     } as unknown as SaveEnvelope,
     migrated: true,
   };

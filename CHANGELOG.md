@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — M21 useful property ownership
+
+- Owned residential properties can be used as the player's home or listed to a predictable or higher-risk NPC tenant. Tenant deposits, rent receipts, arrears and civil rent claims use separate ledger accounts; open claims appear in Legal.
+- Added property condition, scheduled wear, paid repairs and seeded rent outcomes. Property cards distinguish current market estimates from book value, and a bounded moving market can produce resale gains or losses. Save schema 13 migrates to 14 with owned properties in sound condition.
+
 ## Unreleased — M20 actionable dashboard
 
 - Completed First steps now leave the dashboard, and the duplicate Contacts snapshot is removed. Needs attention links pending decisions, open management exceptions, and active investigations to their apps; player-owned development projects show completion time.

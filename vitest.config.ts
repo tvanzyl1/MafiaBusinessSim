@@ -11,7 +11,7 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(version),
     __BUILD_ID__: '"test-build"',
-    __SCHEMA_VERSION__: "13",
+    __SCHEMA_VERSION__: "14",
   },
   test: {
     projects: [
