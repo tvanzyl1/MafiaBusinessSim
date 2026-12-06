@@ -10,6 +10,7 @@ import {
   DEVELOPMENT_BUILD_COST_CENTS_BY_PROPERTY,
   DISTRICT_POPULATION_CAP_UNITS,
 } from "../content/territory";
+import { BUSINESS_DEFINITIONS } from "../content/business";
 import type { PropertyCommand } from "../engine";
 import { currentPropertyPriceCents } from "../engine/marketPricing";
 import { propertyDefinitionForState } from "../engine/propertyCatalog";
@@ -281,6 +282,13 @@ export function Properties({
             (entry) =>
               entry.propertyId === definition.id && entry.status === "active",
           );
+          const activeBusiness = state.businessState.businesses.find(
+            (entry) =>
+              entry.propertyId === definition.id && entry.status === "active",
+          );
+          const activeBusinessDefinition = BUSINESS_DEFINITIONS.find(
+            (entry) => entry.id === activeBusiness?.definitionId,
+          );
           const isOwner = property.ownerId === state.playerId;
           const isAccessible = selectedDistrict.initiallyAccessible;
           const purchasePriceCents = currentPropertyPriceCents(
@@ -289,6 +297,7 @@ export function Properties({
           );
           const depositCents = definition.dailyRentCents * LEASE_DEPOSIT_DAYS;
           const ownerName = propertyOwnerName(
+            state,
             definition.initialOwnerId,
             definition.initialOwnerName,
             property.ownerId,
@@ -335,6 +344,15 @@ export function Properties({
                   <small>
                     Sale transfers the landlord; the tenant contract continues.
                   </small>
+                </div>
+              )}
+              {activeBusiness && (
+                <div className="property-occupancy" role="status">
+                  <strong>
+                    Occupied by{" "}
+                    {activeBusinessDefinition?.name ?? "an active business"}
+                  </strong>
+                  <span>Business premises</span>
                 </div>
               )}
               {isDevelopmentSite && (
@@ -408,6 +426,11 @@ export function Properties({
                 </div>
               ) : (
                 <div className="property-actions">
+                  {!property.forSale && (
+                    <p className="muted" role="status">
+                      The owner has not listed this property for sale.
+                    </p>
+                  )}
                   {property.forSale && (
                     <button
                       type="button"
@@ -446,9 +469,18 @@ export function Properties({
                           " refundable deposit"}
                     </button>
                   )}
-                  {lease && !property.forSale && !property.forLease && (
-                    <p className="muted">
-                      This occupied property is not currently listed for lease.
+                  {!property.forLease && (
+                    <p className="muted" role="status">
+                      {lease
+                        ? "Not available for lease while occupied by " +
+                          lease.tenantName +
+                          "."
+                        : activeBusiness
+                          ? "Not available for lease while " +
+                            (activeBusinessDefinition?.name ??
+                              "an active business") +
+                            " operates here."
+                          : "The owner has not listed this property for lease."}
                     </p>
                   )}
                 </div>
@@ -592,6 +624,7 @@ function territoryName(state: SaveEnvelope["gameState"], id: string): string {
 }
 
 function propertyOwnerName(
+  state: SaveEnvelope["gameState"],
   initialOwnerId: string,
   initialOwnerName: string,
   ownerId: string,
@@ -599,7 +632,9 @@ function propertyOwnerName(
 ): string {
   if (ownerId === playerId) return "You";
   if (ownerId === PROPERTY_MARKET_OWNER_ID) return "Property Exchange";
-  return ownerId === initialOwnerId ? initialOwnerName : "Private owner";
+  if (ownerId === initialOwnerId) return initialOwnerName;
+  const publicOwnerName = territoryName(state, ownerId);
+  return publicOwnerName === ownerId ? "Private owner" : publicOwnerName;
 }
 
 function dayNumber(gameMinute: number): number {

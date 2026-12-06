@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { Buffer } from "node:buffer";
+import { createInitialState, execute } from "../../src/engine";
 
 test("profile creation survives reload and selection returns to the dashboard", async ({
   page,
@@ -272,7 +273,21 @@ test("selects a district and leases an available property from the city market",
   await page
     .getByRole("button", { name: "Lease · $64.00 refundable deposit" })
     .click();
-  await expect(page.getByText("Occupied by Property Explorer")).toBeVisible();
+  await expect(
+    page.getByText("Occupied by Property Explorer", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "Not available for lease while occupied by Property Explorer.",
+    ),
+  ).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      ),
+    )
+    .toBeLessThanOrEqual(0);
 
   const saved = await page.evaluate(() =>
     JSON.parse(
@@ -311,6 +326,61 @@ test("opens the business exchange on a narrow viewport", async ({ page }) => {
     page.getByText(/Buy or lease an accessible retail or commercial property/),
   ).toBeVisible();
   await page.setViewportSize({ width: 320, height: 800 });
+  const dimensions = await page.evaluate(() => ({
+    pageWidth: document.documentElement.scrollWidth,
+    viewportWidth: innerWidth,
+  }));
+  expect(dimensions.pageWidth).toBeLessThanOrEqual(dimensions.viewportWidth);
+});
+
+test("explains an undeveloped business site at 320 px", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Profile name").fill("Foundry Owner");
+  await page.getByLabel("Difficulty").selectOption("casual");
+  await page.getByRole("button", { name: "Create local profile" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Welcome back, Foundry Owner" }),
+  ).toBeVisible();
+
+  const created = createInitialState({
+    seed: 1717,
+    startingCashCents: 1_000_000,
+    playerName: "Foundry Owner",
+    difficulty: "casual",
+  });
+  if (!created.ok) throw new Error(created.error.message);
+  const purchased = execute(created.value, {
+    type: "buyProperty",
+    requestId: "e2e:purchase-foundry-for-guidance",
+    propertyId: "property.southside-development-lot",
+  });
+  if (!purchased.ok) throw new Error(purchased.error.message);
+
+  const slot = await page.evaluate(() => {
+    const entry = Object.entries(localStorage).find(([key]) =>
+      key.startsWith("neon-syndicate:slot:"),
+    );
+    if (!entry) throw new Error("Created profile save was not stored.");
+    return { key: entry[0], envelope: JSON.parse(entry[1]) };
+  });
+  slot.envelope.gameState = purchased.value;
+  slot.envelope.revision = purchased.value.revision;
+  await page.evaluate(
+    ({ key, envelope }) => localStorage.setItem(key, JSON.stringify(envelope)),
+    slot,
+  );
+
+  await page.reload();
+  await page.getByRole("button", { name: "Select" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Welcome back, Foundry Owner" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Businesses" }).click();
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect(
+    page.getByText(/Develop this lot in Properties first/),
+  ).toBeVisible();
+  await expect(page.getByLabel("Business type")).toHaveCount(0);
   const dimensions = await page.evaluate(() => ({
     pageWidth: document.documentElement.scrollWidth,
     viewportWidth: innerWidth,

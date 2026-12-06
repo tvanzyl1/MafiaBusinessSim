@@ -1,6 +1,6 @@
 # M16 — Release audit and owner-approved Pages deployment
 
-Status: release-candidate audit and automated validation complete; awaiting explicit owner approval to publish. Prerequisite M15 was accepted by owner.
+Status: accepted and complete on 2026-12-06. Production deployment and post-deployment verification are recorded in [DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md). Prerequisite M15 was accepted by owner.
 
 ## Read first
 

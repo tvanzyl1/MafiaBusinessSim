@@ -1,7 +1,7 @@
 # Development status
 
-Status: M16 release-candidate audit complete; awaiting explicit approval to publish.
-Active milestone: M16. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15.
+Status: M16 release complete; M17 implementation complete and awaiting owner acceptance.
+Active milestone: M17 acceptance. M18 follows M17 acceptance; M19 follows M18 acceptance. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16.
 
 | Item                                   | Status                                                                                                                                                                                                       |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -11,7 +11,7 @@ Active milestone: M16. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M
 | Simulation and UI                      | M01 deterministic engine; M04 personal economy; M05 city/property market; M06 businesses; M07 crew/logistics; M08 events and police pressure; M09 organizations; M10 rival economies and competitive markets; M11 territory and development; M12 managers and automation; M13 campaign and achievements; M14 catalogue, loans and financial reporting; M15 bounded archives and retention |
 | Saves/migrations                       | M02 local versioned slots; migration chain through M15 schema 12→13; detailed ledger retention, monthly archive summaries and compatibility checks                                                                 |
 | CI and deployment                      | CI validation; manual Pages workflow deploys validated `dist` through the `github-pages` environment                                                                                                           |
-| Automated tests                        | M16 `npm run validate` passed: 118 unit/UI, 25 integration/persistence, 1 simulation and 15 E2E tests, plus lint, format, typecheck, 1.0.0 build, project-path smoke and deployment artifact check |
+| Automated tests                        | M17 `npm run validate` passed: 125 unit/UI, 25 integration/persistence, 1 simulation and 16 E2E tests, plus lint, format, typecheck, production build, project-path smoke and deployment artifact check |
 
 ## M12 acceptance — 2026-12-05
 
@@ -106,7 +106,29 @@ Live Pages audit at [the project URL](https://tvanzyl1.github.io/MafiaBusinessSi
 
 `npm run test:coverage` — exit 0 across all 150 Vitest tests in 32 files: 81.06% lines, 73.58% branches, 78.59% statements and 79.01% functions overall. Engine coverage is 86.38% lines and 80.01% branches, meeting the proposed 85%/80% engine targets in docs/20. Added focused boundaries for engine state, event validation, journal archives and development tasks. Coverage also exposed that `recordLedgerTransaction` did not reject duplicate IDs within one `appliedRequestIds` batch; it now rejects them atomically, with a regression test. The build’s 556.01 kB JavaScript chunk warning remains. A credential-pattern scan found no matches. Action metadata review confirms checkout@v7, setup-node@v7, deploy-pages@v5 and the upload-pages-artifact@v5 composite’s nested upload-artifact@v7 use Node 24. The Pages workflow validates and uploads `dist` in a build job, then deploys only through the `github-pages` environment after that job succeeds; it is manual `workflow_dispatch` with least-privilege job permissions.
 
-The current live site received a desktop browser smoke through Playwright; physical iOS Safari and Android Chrome checks were unavailable. GitHub Pages environment required-reviewer settings and repository Pages source were not inspected. No commit, push or public deployment was performed. The current worktree contains the M15/M16 candidate changes, so they must be committed and pushed before the workflow can deploy them. M16 is ready for owner review, but publishing 1.0.0 requires explicit approval; afterward, verify the deployed 1.0.0 manifest and assets, update banner/reload flow, console, save migration and mobile viewport before acceptance.
+Owner confirmed the candidate was pushed and deployed. Production was checked at [the project URL](https://tvanzyl1.github.io/MafiaBusinessSim/) on 2026-12-06: `version.json` returned HTTP 200 with app 1.0.0, build `2e296a94a509`, schema 13, matching `HEAD` and `origin/main`. The page, hashed JS `index-fuiiq7-3.js`, CSS `index-D2toaoBT.css` and manifest all returned HTTP 200. Playwright reported zero console errors and no horizontal overflow at 320 px. The E2E suite on the deployed commit passed schema 12→13 import and update save-before-reload flows. No real production save was modified.
+
+`npm run validate` on `2e296a94a509` — exit 0: lint, formatting, strict typecheck, 118 unit/UI tests, 25 integration/persistence tests, 1 simulation test, production build, deployment artifact/project-path smoke and 15 Playwright E2E tests. `npm run test:coverage` on the earlier M16 audit run passed; engine coverage was 86.38% lines and 80.01% branches. The rebuilt JS chunk is 556.01 kB and still triggers Vite's >500 kB warning. A credential-pattern scan on the audit run found no matches. Workflow action metadata was reviewed; GitHub Pages source and environment reviewer settings were not inspected.
+
+Desktop browser and 320 px viewport smoke are recorded. Physical iOS Safari and Android Chrome checks were unavailable. M16 is accepted and complete; no public-release checks remain beyond those disclosed limitations.
+
+## M16 acceptance — 2026-12-06
+
+Owner accepted M16 after confirming push and production deployment. The live 1.0.0 manifest/build/schema match the deployed repository revision; production assets load, the browser reports no console errors, and the 320 px viewport has no horizontal overflow. `npm run validate` passed on that revision, including save migration and update save-before-reload E2E flows. Physical iOS Safari/Android Chrome checks and repository Pages/environment settings were unavailable or not inspected, as recorded above. M16 is complete; release maintenance requires owner approval.
+
+## M17–M19 planning and M17 handoff — 2026-12-06
+
+M17 explains why property buy/lease actions are unavailable, identifies rival owners clearly, and explains why a property has no compatible business option (including undeveloped/under-construction sites), without changing market rules. Its implementation handoff and validation are recorded below; it awaits owner acceptance. M18 allows player leases of eligible vacant rival-faction-owned premises on Casual and Standard only; Ruthless and Hardcore remain excluded. M19 adds derived navigation badges for current Classifieds offers, pending Messages decisions, unlocked/unowned vehicles, open Management exceptions, and active Legal cases. Their scopes are recorded in [M17](milestones/M17_PROPERTY_AVAILABILITY_EXPLANATIONS.md), [M18](milestones/M18_DIFFICULTY_GATED_RIVAL_LEASING.md), and [M19](milestones/M19_ACTIONABLE_APPLICATION_BADGES.md), with confirmed decisions C22–C25. M18 must wait until M17 is accepted, and M19 must wait until M18 is accepted.
+
+## M17 implementation handoff — 2026-12-06
+
+Property cards now explain missing sale and lease actions, distinguish unlisted premises from tenant/business occupancy, and show public names for known rival faction owners. The Business Exchange now explains why an undeveloped development site cannot host a business, shows its construction completion day, uses the property's developed type to offer compatible businesses after completion, and explains other incompatible property types. No market or engine rules changed, and no save schema change was needed.
+
+Files changed: `src/ui/PropertyApps.tsx`, `src/ui/BusinessApps.tsx`, `tests/ui/PropertyAvailability.test.tsx`, `tests/e2e/vice-net.spec.ts`, `tests/README.md`, `milestones/M17_PROPERTY_AVAILABILITY_EXPLANATIONS.md`, `CHANGELOG.md`, `README.md`, and this status file.
+
+Actual checks: `npm run validate` — exit 0. Lint, formatting, strict typecheck; 125 unit/UI tests across 26 files; 25 integration/persistence tests across 5 files; 1 simulation test; production build; deployment artifact/project-path smoke; 16 Playwright E2E tests. The property listing/lease E2E checked the unavailable-lease explanation at 320 px with no horizontal overflow, and the new Foundry-site E2E verified the undeveloped-site explanation, hidden business selector, and no horizontal overflow at 320 px. Component tests cover a rival-owned unlisted property, tenant and business occupancy, undeveloped and under-construction sites, completed commercial development, and an incompatible residential property.
+
+Manual physical-device checks were not performed; responsive verification used headless Playwright at 320 px. The production JavaScript chunk is 557.69 kB and retains Vite's >500 kB warning. No known M17 defects or open decisions remain; C22–C24 are implemented. Stop for owner acceptance before M18.
 
 ## M10 acceptance — 2026-12-05
 

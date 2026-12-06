@@ -1,10 +1,14 @@
 import { useState } from "react";
 import { BUSINESS_DEFINITIONS } from "../content/business";
 import { BUSINESS_EQUIPMENT_RESIDUAL_BPS } from "../content/business";
-import { PROPERTY_DEFINITIONS } from "../content/city";
+import {
+  PROPERTY_DEFINITIONS,
+  PROPERTY_TYPE_DEFINITIONS,
+} from "../content/city";
 import type { SaveEnvelope } from "../persistence/save";
 import type { BusinessCommand } from "../engine";
 import type { WorkforceCommand } from "../engine";
+import { propertyDefinitionForState } from "../engine/propertyCatalog";
 import { currentSupplyUnitPriceCents } from "../engine/marketPricing";
 import {
   BUSINESS_STORAGE_CAPACITY_UNITS,
@@ -62,13 +66,31 @@ export function Businesses({
   const selectedProperty =
     eligibleProperties.find((property) => property.id === propertyId) ??
     eligibleProperties[0];
-  const compatibleDefinitions = selectedProperty
+  const selectedPropertyDefinition = selectedProperty
+    ? propertyDefinitionForState(state, selectedProperty.id)
+    : undefined;
+  const compatibleDefinitions = selectedPropertyDefinition
     ? BUSINESS_DEFINITIONS.filter((definition) =>
         definition.requiredPropertyTypeIds.includes(
-          selectedProperty.propertyTypeId,
+          selectedPropertyDefinition.propertyTypeId,
         ),
       )
     : [];
+  const selectedPropertyState = selectedProperty
+    ? state.realEstate.properties.find(
+        (property) => property.propertyId === selectedProperty.id,
+      )
+    : undefined;
+  const developmentProject = selectedProperty
+    ? state.territoryState.developmentProjects.find(
+        (project) => project.propertyId === selectedProperty.id,
+      )
+    : undefined;
+  const selectedPropertyType = selectedPropertyDefinition
+    ? PROPERTY_TYPE_DEFINITIONS.find(
+        (type) => type.id === selectedPropertyDefinition.propertyTypeId,
+      )
+    : undefined;
   const selectedDefinition =
     compatibleDefinitions.find(
       (definition) => definition.id === definitionId,
@@ -120,7 +142,7 @@ export function Businesses({
           </p>
         ) : (
           <div className="business-form">
-            <label htmlFor="business-property">Eligible property</label>
+            <label htmlFor="business-property">Owned or leased property</label>
             <select
               id="business-property"
               value={selectedProperty?.id ?? ""}
@@ -129,9 +151,12 @@ export function Businesses({
                 const nextProperty = eligibleProperties.find(
                   (property) => property.id === event.target.value,
                 );
+                const nextPropertyDefinition = nextProperty
+                  ? propertyDefinitionForState(state, nextProperty.id)
+                  : undefined;
                 const nextDefinition = BUSINESS_DEFINITIONS.find((definition) =>
                   definition.requiredPropertyTypeIds.includes(
-                    nextProperty?.propertyTypeId ?? "",
+                    nextPropertyDefinition?.propertyTypeId ?? "",
                   ),
                 );
                 if (nextDefinition) setDefinitionId(nextDefinition.id);
@@ -143,36 +168,49 @@ export function Businesses({
                 </option>
               ))}
             </select>
-            <label htmlFor="business-type">Business type</label>
-            <select
-              id="business-type"
-              value={selectedDefinition?.id ?? ""}
-              onChange={(event) => setDefinitionId(event.target.value)}
-            >
-              {compatibleDefinitions.map((definition) => (
-                <option key={definition.id} value={definition.id}>
-                  {definition.name} · fit-out{" "}
-                  {money(definition.fitOutCostCents)}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              disabled={
-                loading ||
-                !selectedDefinition ||
-                cash < selectedDefinition.fitOutCostCents
-              }
-              onClick={() =>
-                onCommand({
-                  type: "establishBusiness",
-                  propertyId: selectedProperty!.id,
-                  definitionId: selectedDefinition!.id,
-                })
-              }
-            >
-              Establish business
-            </button>
+            {compatibleDefinitions.length > 0 ? (
+              <>
+                <label htmlFor="business-type">Business type</label>
+                <select
+                  id="business-type"
+                  value={selectedDefinition?.id ?? ""}
+                  onChange={(event) => setDefinitionId(event.target.value)}
+                >
+                  {compatibleDefinitions.map((definition) => (
+                    <option key={definition.id} value={definition.id}>
+                      {definition.name} · fit-out{" "}
+                      {money(definition.fitOutCostCents)}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={
+                    loading ||
+                    !selectedDefinition ||
+                    cash < selectedDefinition.fitOutCostCents
+                  }
+                  onClick={() =>
+                    onCommand({
+                      type: "establishBusiness",
+                      propertyId: selectedProperty!.id,
+                      definitionId: selectedDefinition!.id,
+                    })
+                  }
+                >
+                  Establish business
+                </button>
+              </>
+            ) : (
+              <p className="notice summary" role="status">
+                {businessEligibilityMessage({
+                  propertyTypeId: selectedPropertyDefinition?.propertyTypeId,
+                  propertyTypeName: selectedPropertyType?.name,
+                  developedTypeId: selectedPropertyState?.developedTypeId,
+                  developmentDueMinute: developmentProject?.dueMinute,
+                })}
+              </p>
+            )}
           </div>
         )}
       </section>
@@ -492,7 +530,8 @@ export function Businesses({
         })}
         {businesses.length === 0 && (
           <p className="empty-state">
-            No businesses yet. Lease or buy a shop unit to begin.
+            No businesses yet. Establish one in an eligible property you own or
+            lease.
           </p>
         )}
       </div>
@@ -624,6 +663,36 @@ function SupplyControls({
         </p>
       ))}
     </div>
+  );
+}
+
+function businessEligibilityMessage(input: {
+  propertyTypeId: string | undefined;
+  propertyTypeName: string | undefined;
+  developedTypeId: string | null | undefined;
+  developmentDueMinute: number | undefined;
+}): string {
+  if (
+    input.propertyTypeId === "property-type.development-site" &&
+    input.developedTypeId === null
+  ) {
+    if (input.developmentDueMinute !== undefined)
+      return (
+        "Construction is in progress. This property will become eligible " +
+        "after Day " +
+        (Math.floor(input.developmentDueMinute / 1_440) + 1) +
+        "."
+      );
+    return (
+      "Develop this lot in Properties first. After its 7-game-day construction " +
+      "completes, it becomes commercial space and compatible business types " +
+      "will appear."
+    );
+  }
+  return (
+    "No business types are currently configured for " +
+    (input.propertyTypeName?.toLowerCase() ?? "this") +
+    " properties."
   );
 }
 

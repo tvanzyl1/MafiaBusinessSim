@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — M17 property and business availability
+
+- Property listings explain unavailable sale/lease actions, show known rival faction owners by name, and distinguish unlisted property from tenant or business occupancy.
+- The Business Exchange explains why undeveloped or incompatible properties have no business option, shows a construction completion day, and offers business types after development changes the lot to commercial.
+
 ## Unreleased — 1.0.0 release candidate
 
 - Prepared app version 1.0.0 with save schema 13 and a production project-path smoke test covering hashed assets, manifest parity, console errors and narrow-screen overflow.
