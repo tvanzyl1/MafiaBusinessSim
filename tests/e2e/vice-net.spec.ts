@@ -3,6 +3,36 @@ import { Buffer } from "node:buffer";
 import { createInitialState, execute } from "../../src/engine";
 import { executeFactionPropertyPurchase } from "../../src/engine/realEstate";
 
+test("navigation badges stay accessible and usable at 320 px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("/");
+  await page.getByLabel("Profile name").fill("Badge Reader");
+  await page.getByRole("button", { name: "Create local profile" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Welcome back, Badge Reader" }),
+  ).toBeVisible();
+
+  const classifieds = page.getByRole("button", {
+    name: /^Classifieds, \d+ offers$/,
+  });
+  await expect(classifieds).toBeVisible();
+  await expect(page.getByRole("button", { name: "Messages" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Garage, 4 vehicles available" }),
+  ).toBeVisible();
+  await classifieds.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Local work" })).toBeVisible();
+
+  const dimensions = await page.evaluate(() => ({
+    pageWidth: document.documentElement.scrollWidth,
+    viewportWidth: innerWidth,
+  }));
+  expect(dimensions.pageWidth).toBeLessThanOrEqual(dimensions.viewportWidth);
+});
+
 test("profile creation survives reload and selection returns to the dashboard", async ({
   page,
 }) => {

@@ -32,6 +32,12 @@ import { ManagementApp, type ManagementAction } from "./ManagementApp";
 import { CampaignApp, RankingsApp } from "./CampaignApp";
 import { FinancialsApp } from "./FinancialsApp";
 import { ArchivesApp } from "./ArchivesApp";
+import {
+  formatNavigationBadge,
+  getNavigationBadges,
+  navigationAccessibleName,
+  type NavigationBadgeId,
+} from "./navigationBadges";
 import { EMPLOYEE_DEFINITIONS } from "../content/workforce";
 import {
   EXPENSE_MULTIPLIER_BPS,
@@ -521,6 +527,14 @@ export function App() {
   }
 
   const activeApp = apps.find((app) => app.id === route) ?? apps[0]!;
+  const navigationBadges = getNavigationBadges(activeProfile.gameState);
+  const badgeAppIds = new Set<NavigationBadgeId>([
+    "classifieds",
+    "messages",
+    "garage",
+    "management",
+    "legal",
+  ]);
   return (
     <main className="desktop" aria-label="VICE-NET management desktop">
       <header className="topbar">
@@ -548,10 +562,27 @@ export function App() {
               key={app.id}
               className={`nav-item ${route === app.id ? "selected" : ""}`}
               aria-current={route === app.id ? "page" : undefined}
+              aria-label={
+                badgeAppIds.has(app.id as NavigationBadgeId)
+                  ? navigationAccessibleName(
+                      app.id as NavigationBadgeId,
+                      app.label,
+                      navigationBadges[app.id as NavigationBadgeId],
+                    )
+                  : undefined
+              }
               onClick={() => setRoute(app.id)}
             >
               <span aria-hidden="true">{app.icon}</span>
               {app.label}
+              {badgeAppIds.has(app.id as NavigationBadgeId) &&
+                navigationBadges[app.id as NavigationBadgeId] > 0 && (
+                  <span className="nav-badge" aria-hidden="true">
+                    {formatNavigationBadge(
+                      navigationBadges[app.id as NavigationBadgeId],
+                    )}
+                  </span>
+                )}
               {!app.available && (
                 <span className="locked-mark" aria-label="Coming soon">
                   ·

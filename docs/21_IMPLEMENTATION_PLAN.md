@@ -27,4 +27,4 @@ Owner approves each milestone. Read individual work briefs. Do not implement lat
 
 First playable M06 scope: 3 accessible districts (all 12 visible if map ready), 20–30 properties, 10 jobs, 5 contacts, 3 vehicles, 3 business types, 4 property types, basic onboarding. Full crew/25-event catalogue later M07–08; initial rivals static until M10; do not describe early build as full living city. Alpha 3 crew roles, supply runs, 25 eligible events, membership/founding. Beta dynamic 4 major factions plus seeded minor, full map/territory/automation/campaign. Full target 150–250 properties, 25+ business types, 50+ jobs/contacts, 300+ events are aspirational expansion targets, not hard 1.0 quotas. M14 content scope owner-approved. Release scope and numerical tuning reviewed in M15.
 
-M17–M19 scopes were approved for planning on 2026-12-06. M17 is accepted; M18 implementation is complete and awaiting acceptance. M19 must wait until M18 is accepted.
+M17–M19 scopes were approved for planning on 2026-12-06. M17 and M18 are accepted; M19 implementation is complete and awaiting owner acceptance.

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — M19 actionable navigation badges
+
+- Added live counts for current job offers, pending event decisions, unowned vehicles, open management exceptions, and active investigations. Zero counts stay hidden, values display up to `99+`, and assistive technology receives the full count and meaning.
+
 ## Unreleased — M18 rival premises on lower difficulties
 
 - On Casual and Standard, players can lease eligible vacant premises owned by active rival factions. Rival ownership and purchase restrictions remain in place; Ruthless and Hardcore continue to block the route.

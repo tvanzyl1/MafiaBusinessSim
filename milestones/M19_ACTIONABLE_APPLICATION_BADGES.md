@@ -1,6 +1,6 @@
 # M19 — Actionable application badges
 
-Status: scope approved for planning on 2026-12-06; planned after M18 and not started. M18 acceptance is a prerequisite.
+Status: implementation complete on 2026-12-06; awaiting owner acceptance. M18 was accepted before implementation began.
 
 ## Read first
 
@@ -36,4 +36,4 @@ No unread-news tracking, notification history, toast system, sound, push notific
 
 ## Handoff
 
-Update `DEVELOPMENT_STATUS.md` and `CHANGELOG.md`; report exact validation, accessibility/manual checks, and limitations. Stop for owner acceptance.
+Implementation and automated validation are complete; awaiting owner acceptance. See [DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md) for exact checks, responsive/accessibility coverage and limitations. Stop for owner acceptance.

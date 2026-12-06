@@ -194,6 +194,22 @@ h2 {
 .nav-item[aria-current="page"] {
   color: var(--turquoise);
 }
+.nav-badge {
+  display: inline-flex;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  align-items: center;
+  justify-content: center;
+  margin-left: auto;
+  padding: 0 0.35rem;
+  border: 1px solid var(--turquoise);
+  border-radius: 999px;
+  color: var(--turquoise);
+  font:
+    700 0.72rem "Courier New",
+    monospace;
+  line-height: 1;
+}
 .locked-mark {
   margin-left: auto;
   color: var(--muted);

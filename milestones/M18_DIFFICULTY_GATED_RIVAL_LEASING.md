@@ -1,6 +1,6 @@
 # M18 — Difficulty-gated leases from rival factions
 
-Status: implementation complete; awaiting owner acceptance on 2026-12-06. M17 was accepted on 2026-12-06.
+Status: accepted by the owner on 2026-12-06; progression to M19 authorized.
 
 ## Read first
 
@@ -36,4 +36,4 @@ No rival property purchase rebalance, forced reservation of a starter property, 
 
 Update `DEVELOPMENT_STATUS.md`, `CHANGELOG.md`, test traceability, and the decision register if implementation reveals an approved-scope detail that needs a new decision. Report validation, ledger/accounting evidence, save compatibility, difficulty matrix, manual responsive checks, and limitations. Stop for owner acceptance.
 
-Implementation and full automated validation are complete. See [DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md) for exact test results, accounting and owner-lifecycle behavior, save compatibility, responsive verification, and disclosed bundle/device limitations. Await owner acceptance before M19.
+The owner accepted M18 and authorized progression to M19 on 2026-12-06. See [DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md) for implementation evidence and validation results.

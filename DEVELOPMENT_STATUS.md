@@ -1,7 +1,7 @@
 # Development status
 
-Status: M17 accepted; M18 implementation complete and awaiting owner acceptance.
-Active milestone: M18 acceptance. M19 follows M18 acceptance. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17.
+Status: M18 accepted; M19 implementation complete and awaiting owner acceptance.
+Active milestone: M19 acceptance. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18.
 
 | Item                                   | Status                                                                                                                                                                                                                                                                                                                                                                                    |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -11,7 +11,7 @@ Active milestone: M18 acceptance. M19 follows M18 acceptance. Accepted milestone
 | Simulation and UI                      | M01 deterministic engine; M04 personal economy; M05 city/property market; M06 businesses; M07 crew/logistics; M08 events and police pressure; M09 organizations; M10 rival economies and competitive markets; M11 territory and development; M12 managers and automation; M13 campaign and achievements; M14 catalogue, loans and financial reporting; M15 bounded archives and retention |
 | Saves/migrations                       | M02 local versioned slots; migration chain through M15 schema 12→13; detailed ledger retention, monthly archive summaries and compatibility checks                                                                                                                                                                                                                                        |
 | CI and deployment                      | CI validation; manual Pages workflow deploys validated `dist` through the `github-pages` environment                                                                                                                                                                                                                                                                                      |
-| Automated tests                        | M18 `npm run validate` passed: 138 unit/UI, 25 integration/persistence, 1 simulation and 17 E2E tests, plus lint, format, typecheck, production build, project-path smoke and deployment artifact check                                                                                                                                                                                   |
+| Automated tests                        | M19 `npm run validate` passed: 140 unit/UI, 25 integration/persistence, 1 simulation and 18 E2E tests, plus lint, format, typecheck, production build, project-path smoke and deployment artifact check                                                                                                                                                                                   |
 
 ## M12 acceptance — 2026-12-05
 
@@ -120,7 +120,7 @@ Owner accepted M16 after confirming push and production deployment. The live 1.0
 
 M17 explains why property buy/lease actions are unavailable, identifies rival owners clearly, and explains why a property has no compatible business option (including undeveloped/under-construction sites), without changing market rules. The owner accepted M17 on 2026-12-06. M18 allows player leases of eligible vacant rival-faction-owned premises on Casual and Standard only; Ruthless and Hardcore remain excluded. M19 adds derived navigation badges for current Classifieds offers, pending Messages decisions, unlocked/unowned vehicles, open Management exceptions, and active Legal cases. Their scopes are recorded in [M17](milestones/M17_PROPERTY_AVAILABILITY_EXPLANATIONS.md), [M18](milestones/M18_DIFFICULTY_GATED_RIVAL_LEASING.md), and [M19](milestones/M19_ACTIONABLE_APPLICATION_BADGES.md), with confirmed decisions C22–C25. M18 was authorized after M17 acceptance; M19 waits for M18 acceptance.
 
-Owner accepted M17 and authorized progression to M18. M19 remains gated on M18 acceptance.
+Owner accepted M17 and authorized progression to M18. Owner accepted M18 and authorized progression to M19 on 2026-12-06.
 
 ## M17 implementation handoff — 2026-12-06
 
@@ -140,7 +140,26 @@ Files changed for M18: `src/engine/realEstate.ts`, `src/engine/businesses.ts`, `
 
 Actual checks: `npm run validate` — exit 0. Lint, formatting, strict typecheck; 138 unit/UI tests across 26 files; 25 integration/persistence tests across 5 files; 1 simulation test; production build; deployment artifact/project-path smoke; 17 Playwright E2E tests. New tests cover Casual/Standard acceptance, Ruthless/Hardcore command rejection and atomicity, player purchase rejection for faction property, locked/reserved and insufficient-deposit cases, rival business exclusion while a player tenant occupies the property, rent and arrears treasury credits, deposit offset, lease expiry, dissolved-owner handling, and save/reload at 320 px. No schema change or migration was needed. Save schema remains 13.
 
-Manual physical-device checks were not performed. Responsive verification used headless Playwright at 320 px, including a successful rival-lease flow and reload. The production JavaScript chunk is 561.50 kB and retains Vite's >500 kB warning. No known M18 defects remain. M19 remains gated on owner acceptance; no commit, push, or deployment was performed for M18.
+Manual physical-device checks were not performed. Responsive verification used headless Playwright at 320 px, including a successful rival-lease flow and reload. The production JavaScript chunk is 561.50 kB and retains Vite's >500 kB warning. No known M18 defects remain. M18 was accepted by the owner on 2026-12-06; progression to M19 was authorized. No commit, push, or deployment was performed for M18.
+
+## M18 acceptance — 2026-12-06
+
+Owner accepted M18 and authorized progression to M19.
+
+## M19 implementation handoff — 2026-12-06
+
+M19 implementation is complete and awaiting owner acceptance. Navigation badges are derived from the active committed game state: current non-fallback Classifieds offers, pending Messages decisions, unowned catalogue vehicles, open Management exceptions, and active Legal investigations. Zero counts are hidden; visible values cap at `99+`, while accessible names retain the full count. No persisted notification state or schema change is introduced.
+
+Files changed for M19: `src/ui/navigationBadges.ts`, `src/ui/App.tsx`, `src/ui/styles.css`, `tests/unit/navigationBadges.test.ts`, `tests/e2e/vice-net.spec.ts`, `tests/README.md`, `CHANGELOG.md`, `README.md`, this status file, M18/M19 milestone briefs, and the implementation plan.
+
+Actual checks:
+
+- `$env:CI='true'; npm run validate` — exit 0: lint, formatting, strict typecheck; 140 unit/UI tests; 25 integration/persistence tests; 1 simulation test; production build; deployment artifact and project-path smoke; 18 Playwright E2E tests.
+- Navigation selector tests cover current non-fallback offers (expired/fallback excluded), pending decisions (resolved events and city news excluded), owned vehicles filtered from the catalogue, and open versus resolved management/legal records. Formatting/accessibility helper tests cover hidden zero, singular count, 99/100 display cap, and full count in accessible names.
+- Playwright verified populated and hidden-zero accessible button names, keyboard activation, and no horizontal overflow at 320 px. The deployment smoke also reported no console errors or 320 px overflow.
+- `git diff --check` — exit 0. No save schema, migration, or persisted notification state changed. No manual physical-device check was performed; Playwright was headless. Pages was not dispatched and no deployment occurred.
+
+The production JavaScript bundle is 562.67 kB and retains Vite's >500 kB warning. No known M19 defects remain. Await owner acceptance before beginning another milestone; no commit, push, or deployment was performed.
 
 ## M10 acceptance — 2026-12-05
 
