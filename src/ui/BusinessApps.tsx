@@ -236,6 +236,8 @@ export function Businesses({
             values[`price:${business.businessId}`] ??
             (business.pricePerCustomerCents / 100).toFixed(2);
           const fundingValue = values[`fund:${business.businessId}`] ?? "25";
+          const withdrawalValue =
+            values[`withdraw:${business.businessId}`] ?? "25";
           return (
             <article className="panel business-card" key={business.businessId}>
               <header className="business-card-heading">
@@ -390,6 +392,41 @@ export function Businesses({
                       }}
                     >
                       Transfer funds
+                    </button>
+                    <label htmlFor={`withdraw-${business.businessId}`}>
+                      Withdraw to personal cash (USD) · available{" "}
+                      {money(businessCash)}
+                    </label>
+                    <input
+                      id={`withdraw-${business.businessId}`}
+                      inputMode="decimal"
+                      value={withdrawalValue}
+                      onChange={(event) =>
+                        setValues({
+                          ...values,
+                          [`withdraw:${business.businessId}`]:
+                            event.target.value,
+                        })
+                      }
+                    />
+                    <button
+                      type="button"
+                      disabled={
+                        loading ||
+                        moneyToCents(withdrawalValue) === null ||
+                        businessCash < (moneyToCents(withdrawalValue) ?? 0)
+                      }
+                      onClick={() => {
+                        const amountCents = moneyToCents(withdrawalValue);
+                        if (amountCents)
+                          onCommand({
+                            type: "withdrawBusinessFunds",
+                            businessId: business.businessId,
+                            amountCents,
+                          });
+                      }}
+                    >
+                      Withdraw funds
                     </button>
                     <label htmlFor={`price-${business.businessId}`}>
                       Price per customer (USD)

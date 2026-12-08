@@ -46,6 +46,7 @@ export type JournalTransaction = {
     | "business_establishment"
     | "business_supply_purchase"
     | "business_funding"
+    | "business_owner_withdrawal"
     | "business_trade"
     | "business_operating_cost"
     | "business_maintenance"
@@ -840,6 +841,13 @@ export type FundBusinessCommand = {
   amountCents: number;
 };
 
+export type WithdrawBusinessFundsCommand = {
+  type: "withdrawBusinessFunds";
+  requestId: string;
+  businessId: string;
+  amountCents: number;
+};
+
 export type SetBusinessPriceCommand = {
   type: "setBusinessPrice";
   requestId: string;
@@ -890,6 +898,7 @@ export type BusinessCommand =
   | EstablishBusinessCommand
   | PurchaseBusinessSupplyCommand
   | FundBusinessCommand
+  | WithdrawBusinessFundsCommand
   | SetBusinessPriceCommand
   | SetBusinessOpenCommand
   | SetBusinessStaffingCommand

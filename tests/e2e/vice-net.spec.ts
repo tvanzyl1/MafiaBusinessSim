@@ -430,6 +430,79 @@ test("opens the business exchange on a narrow viewport", async ({ page }) => {
   expect(dimensions.pageWidth).toBeLessThanOrEqual(dimensions.viewportWidth);
 });
 
+test("withdraws business cash with the keyboard at 320 px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/");
+  await page.getByLabel("Profile name").fill("Business Cashout");
+  await page.getByRole("button", { name: "Create local profile" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Welcome back, Business Cashout" }),
+  ).toBeVisible();
+
+  const created = createInitialState({
+    seed: 22_022,
+    startingCashCents: 1_000_000,
+    playerName: "Business Cashout",
+  });
+  if (!created.ok) throw new Error(created.error.message);
+  const leased = execute(created.value, {
+    type: "leaseProperty",
+    propertyId: "property.southside-market-stall",
+    requestId: "e2e:m22:lease",
+  });
+  if (!leased.ok) throw new Error(leased.error.message);
+  const established = execute(leased.value, {
+    type: "establishBusiness",
+    propertyId: "property.southside-market-stall",
+    definitionId: "business.trading-stall",
+    requestId: "e2e:m22:establish",
+  });
+  if (!established.ok) throw new Error(established.error.message);
+  const businessId = established.value.businessState.businesses[0]!.businessId;
+  const funded = execute(established.value, {
+    type: "fundBusiness",
+    businessId,
+    amountCents: 10_000,
+    requestId: "e2e:m22:fund",
+  });
+  if (!funded.ok) throw new Error(funded.error.message);
+
+  const slot = await page.evaluate(() => {
+    const entry = Object.entries(localStorage).find(([key]) =>
+      key.startsWith("neon-syndicate:slot:"),
+    );
+    if (!entry) throw new Error("Created profile save was not stored.");
+    return { key: entry[0], envelope: JSON.parse(entry[1]) };
+  });
+  slot.envelope.gameState = funded.value;
+  slot.envelope.revision = funded.value.revision;
+  await page.evaluate(
+    ({ key, envelope }) => localStorage.setItem(key, JSON.stringify(envelope)),
+    slot,
+  );
+  await page.reload();
+  await page.getByRole("button", { name: "Select" }).click();
+  await page.getByRole("button", { name: "Businesses" }).click();
+  const businessCard = page.locator(".business-card").filter({
+    has: page.getByRole("heading", { name: "Trading Stall" }),
+  });
+  const amount = businessCard.getByLabel(/Withdraw to personal cash/);
+  await amount.fill("25.50");
+  await amount.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(
+    businessCard.getByText("$74.50 USD", { exact: true }),
+  ).toBeVisible();
+
+  const dimensions = await page.evaluate(() => ({
+    pageWidth: document.documentElement.scrollWidth,
+    viewportWidth: innerWidth,
+  }));
+  expect(dimensions.pageWidth).toBeLessThanOrEqual(dimensions.viewportWidth);
+});
+
 test("leases rival-owned premises on Casual and keeps its owner at 320 px", async ({
   page,
 }) => {

@@ -350,4 +350,43 @@ describe("M10 rival economy and market", () => {
     ).toBe("closed");
     expect(validateState(result.value).ok).toBe(true);
   });
+
+  it("does not allow faction business cash to be withdrawn as player cash", () => {
+    const advanced = advance(initial(1986), 360);
+    expect(advanced.ok).toBe(true);
+    if (!advanced.ok) throw new Error(advanced.error.message);
+    const business = advanced.value.businessState.businesses.find(
+      (entry) => entry.status === "active",
+    );
+    expect(business).toBeDefined();
+    if (!business) return;
+    const organization = advanced.value.organizationState.organizations.find(
+      (entry) => entry.organizationId === business.ownerId,
+    );
+    expect(organization).toBeDefined();
+    if (!organization) return;
+
+    const before =
+      advanced.value.accounts[`account.business.${business.businessId}.cash`]!
+        .balanceCents;
+    const result = executeFactionBusinessCommand(
+      advanced.value,
+      {
+        type: "withdrawBusinessFunds",
+        businessId: business.businessId,
+        amountCents: 1,
+        requestId: "test:faction-business:player-withdrawal",
+      },
+      organization.organizationId,
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_OPERATION" },
+    });
+    expect(
+      advanced.value.accounts[`account.business.${business.businessId}.cash`]
+        ?.balanceCents,
+    ).toBe(before);
+    expect(validateState(advanced.value).ok).toBe(true);
+  });
 });

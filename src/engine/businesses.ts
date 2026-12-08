@@ -89,6 +89,8 @@ function executeBusinessCommandAsOwner(
       return purchaseSupply(state, command);
     case "fundBusiness":
       return fundBusiness(state, command, ownerId);
+    case "withdrawBusinessFunds":
+      return withdrawBusinessFunds(state, command, ownerId);
     case "setBusinessPrice":
       return setBusinessPrice(state, command);
     case "setBusinessOpen":
@@ -637,6 +639,53 @@ function fundBusiness(
     postings: [
       { accountId: sourceAccountId!, deltaCents: -command.amountCents },
       { accountId: businessCashId, deltaCents: command.amountCents },
+    ],
+  });
+}
+
+function withdrawBusinessFunds(
+  state: GameState,
+  command: Extract<BusinessCommand, { type: "withdrawBusinessFunds" }>,
+  ownerId: string,
+): Result<GameState> {
+  const business = activeBusiness(state, command.businessId);
+  if (!business)
+    return failure("INVALID_BUSINESS", "Active business was not found.");
+  if (ownerId !== state.playerId || business.ownerId !== state.playerId)
+    return failure(
+      "INVALID_OPERATION",
+      "Only the player can withdraw cash from a player-owned business.",
+    );
+  if (!Number.isSafeInteger(command.amountCents) || command.amountCents <= 0)
+    return failure(
+      "INVALID_AMOUNT",
+      "Withdrawal must be positive safe integer cents.",
+    );
+  const businessCashId = businessCashAccountId(business.businessId);
+  const businessCash = state.accounts[businessCashId];
+  const personalCash = state.accounts["account.player.cash"];
+  if (!businessCash || !personalCash)
+    return failure("INVALID_ACCOUNT", "Cash account is missing.");
+  if (businessCash.balanceCents < command.amountCents)
+    return failure(
+      "INSUFFICIENT_FUNDS",
+      "Business cash is too low for this withdrawal.",
+    );
+  if (!Number.isSafeInteger(personalCash.balanceCents + command.amountCents))
+    return failure(
+      "OVERFLOW",
+      "Personal cash would exceed safe integer cents.",
+    );
+  return recordLedgerTransaction(state, {
+    requestId: command.requestId,
+    minute: state.clockMinute,
+    cause: "business_owner_withdrawal",
+    postings: [
+      { accountId: businessCashId, deltaCents: -command.amountCents },
+      {
+        accountId: "account.player.cash",
+        deltaCents: command.amountCents,
+      },
     ],
   });
 }

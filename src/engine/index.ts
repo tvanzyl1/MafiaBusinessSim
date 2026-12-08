@@ -205,6 +205,7 @@ function isBusinessCommand(command: Command): command is BusinessCommand {
     "establishBusiness",
     "purchaseBusinessSupply",
     "fundBusiness",
+    "withdrawBusinessFunds",
     "setBusinessPrice",
     "setBusinessOpen",
     "setBusinessStaffing",

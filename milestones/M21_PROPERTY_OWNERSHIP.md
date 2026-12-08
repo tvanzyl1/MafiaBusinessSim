@@ -1,6 +1,6 @@
 # M21 — Make owned properties useful
 
-Status: implementation complete; awaiting owner acceptance. Authorized by the owner on 2026-12-06.
+Status: accepted by the owner on 2026-12-08. Authorized by the owner on 2026-12-06.
 
 ## Read first
 
@@ -69,4 +69,4 @@ The proposed feature set is implementable, but values need simulation before the
 
 ## Handoff
 
-The owner authorized implementation on 2026-12-06. M21 is the only active milestone; stop after its exit criteria and report the exact validation results and any unresolved decisions.
+M21 implementation and automated validation are complete and accepted by the owner on 2026-12-08. P35 tuning remains provisional; acceptance does not promote it to confirmed balance decisions.

@@ -9,6 +9,7 @@ import {
   execute,
   validateState,
 } from "../../src/engine";
+import { executeBusinessCommand } from "../../src/engine/businesses";
 import type { GameState } from "../../src/engine";
 
 function initial(cash = 5_000_000): GameState {
@@ -125,6 +126,156 @@ describe("M06 business lifecycle and trade", () => {
       state.accounts[`account.business.${businessId}.cash`]!.balanceCents,
     ).toBe(100_300);
     expect(validateState(state).ok).toBe(true);
+  });
+
+  it("withdraws available business cash to personal cash as a transfer", () => {
+    const { state: prepared, businessId } = leasedStall();
+    const personalBefore =
+      prepared.accounts["account.player.cash"]!.balanceCents;
+    const businessBefore =
+      prepared.accounts[`account.business.${businessId}.cash`]!.balanceCents;
+    const business = prepared.businessState.businesses.find(
+      (entry) => entry.businessId === businessId,
+    )!;
+    const result = execute(prepared, {
+      type: "withdrawBusinessFunds",
+      businessId,
+      amountCents: 25_000,
+      requestId: "test:business-withdrawal",
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.accounts["account.player.cash"]!.balanceCents).toBe(
+      personalBefore + 25_000,
+    );
+    expect(
+      result.value.accounts[`account.business.${businessId}.cash`]!
+        .balanceCents,
+    ).toBe(businessBefore - 25_000);
+    expect(result.value.journal.at(-1)).toMatchObject({
+      cause: "business_owner_withdrawal",
+      requestId: "test:business-withdrawal",
+      postings: [
+        {
+          accountId: `account.business.${businessId}.cash`,
+          deltaCents: -25_000,
+        },
+        { accountId: "account.player.cash", deltaCents: 25_000 },
+      ],
+    });
+    expect(
+      result.value.journal
+        .at(-1)!
+        .postings.reduce((total, posting) => total + posting.deltaCents, 0),
+    ).toBe(0);
+    expect(
+      result.value.businessState.businesses.find(
+        (entry) => entry.businessId === businessId,
+      ),
+    ).toEqual(business);
+    expect(validateState(result.value).ok).toBe(true);
+
+    const duplicate = execute(result.value, {
+      type: "withdrawBusinessFunds",
+      businessId,
+      amountCents: 25_000,
+      requestId: "test:business-withdrawal",
+    });
+    expect(duplicate).toMatchObject({
+      ok: false,
+      error: { code: "DUPLICATE_REQUEST" },
+    });
+  });
+
+  it("rejects invalid and unaffordable business withdrawals atomically", () => {
+    const { state, businessId } = leasedStall();
+    const businessCashBefore =
+      state.accounts[`account.business.${businessId}.cash`]!.balanceCents;
+    const amounts = [0, -1, 100_001, Number.MAX_SAFE_INTEGER + 1];
+    for (const [index, amountCents] of amounts.entries()) {
+      const requestId = `test:bad-business-withdrawal:${index}`;
+      const result = execute(state, {
+        type: "withdrawBusinessFunds",
+        businessId,
+        amountCents,
+        requestId,
+      });
+      expect(result.ok).toBe(false);
+      expect(
+        state.accounts[`account.business.${businessId}.cash`]!.balanceCents,
+      ).toBe(businessCashBefore);
+      expect(state.journal.at(-1)?.requestId).not.toBe(requestId);
+      expect(validateState(state).ok).toBe(true);
+    }
+
+    const businessCashAccountId = `account.business.${businessId}.cash`;
+    const missingCashAccount = {
+      ...state,
+      accounts: Object.fromEntries(
+        Object.entries(state.accounts).filter(
+          ([accountId]) => accountId !== businessCashAccountId,
+        ),
+      ),
+    } as GameState;
+    const missingAccount = executeBusinessCommand(missingCashAccount, {
+      type: "withdrawBusinessFunds",
+      businessId,
+      amountCents: 1,
+      requestId: "test:missing-business-cash-account",
+    });
+    expect(missingAccount).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_ACCOUNT" },
+    });
+
+    const inactiveBusiness = {
+      ...state,
+      businessState: {
+        ...state.businessState,
+        businesses: state.businessState.businesses.map((business) =>
+          business.businessId === businessId
+            ? { ...business, status: "closed" as const }
+            : business,
+        ),
+      },
+    };
+    const inactive = executeBusinessCommand(inactiveBusiness, {
+      type: "withdrawBusinessFunds",
+      businessId,
+      amountCents: 1,
+      requestId: "test:inactive-business-withdrawal",
+    });
+    expect(inactive).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_BUSINESS" },
+    });
+  });
+
+  it("rejects a withdrawal that would overflow personal cash", () => {
+    const { state, businessId } = leasedStall();
+    const nearOverflow = {
+      ...state,
+      accounts: {
+        ...state.accounts,
+        "account.player.cash": {
+          ...state.accounts["account.player.cash"]!,
+          balanceCents: Number.MAX_SAFE_INTEGER - 1,
+        },
+      },
+    };
+    const result = executeBusinessCommand(nearOverflow, {
+      type: "withdrawBusinessFunds",
+      businessId,
+      amountCents: 2,
+      requestId: "test:overflow-business-withdrawal",
+    });
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "OVERFLOW" },
+    });
+    expect(nearOverflow.accounts["account.player.cash"]!.balanceCents).toBe(
+      Number.MAX_SAFE_INTEGER - 1,
+    );
   });
 
   it("settles closed-hour operating costs at midnight without generating sales", () => {

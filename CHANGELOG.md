@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — M22 business owner withdrawals
+
+- Active player-owned businesses can transfer an entered amount from business cash to personal cash. Withdrawals are ledgered transfers and do not affect business profit or expense reports.
+
 ## Unreleased — M21 useful property ownership
 
 - Owned residential properties can be used as the player's home or listed to a predictable or higher-risk NPC tenant. Tenant deposits, rent receipts, arrears and civil rent claims use separate ledger accounts; open claims appear in Legal.
