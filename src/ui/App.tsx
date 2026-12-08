@@ -615,9 +615,9 @@ export function App() {
           )}
           {readOnly && (
             <p className="notice warning" role="status">
-              This tab is read-only because the save writer is unavailable or
-              another tab has a newer save. Reload the profile before
-              continuing.
+              This profile is read-only because this tab could not get the save
+              lock or found a newer save. Close other game tabs, then reload
+              this page and select the profile again.
             </p>
           )}
           {update && (

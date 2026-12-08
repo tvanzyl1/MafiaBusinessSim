@@ -229,16 +229,14 @@ function rotateBackups(
   profileId: string,
   currentRaw: string,
 ): void {
-  for (let index = BACKUP_LIMIT - 1; index > 0; index -= 1) {
-    const older = storage.getItem(backupKey(profileId, index - 1));
-    if (older !== null) storage.setItem(backupKey(profileId, index), older);
-  }
-  storage.setItem(backupKey(profileId, 0), currentRaw);
   for (const key of storage.keys()) {
     if (key.startsWith(`${BACKUP_KEY_PREFIX}${profileId}:`)) {
       const index = Number(key.slice(key.lastIndexOf(":") + 1));
-      if (Number.isInteger(index) && index >= BACKUP_LIMIT)
+      if (Number.isInteger(index) && index > 0)
         storage.removeItem(key);
     }
   }
+  // Keep the last committed primary as the recovery point before replacing it.
+  // Prune older copies first so a nearly full browser can still make this backup.
+  storage.setItem(backupKey(profileId, 0), currentRaw);
 }

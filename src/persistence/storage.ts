@@ -65,7 +65,9 @@ export class WebLocksCoordinator implements WriterCoordinator {
 
 export const SAVE_KEY_PREFIX = "neon-syndicate:slot:";
 export const BACKUP_KEY_PREFIX = "neon-syndicate:backup:";
-export const BACKUP_LIMIT = 3;
+// A save is already around 1 MiB. Keeping one recovery copy leaves room for
+// more than one profile in browsers with a small local-storage quota.
+export const BACKUP_LIMIT = 1;
 
 export function primaryKey(profileId: string): string {
   return `${SAVE_KEY_PREFIX}${profileId}`;

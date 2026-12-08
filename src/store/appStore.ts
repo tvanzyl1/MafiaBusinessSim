@@ -261,6 +261,18 @@ export const useAppStore = create<AppState>((set, get) => ({
 }));
 
 function message(error: unknown): string {
+  const errorName =
+    typeof error === "object" && error !== null && "name" in error
+      ? String(error.name)
+      : "";
+  const errorMessage = error instanceof Error ? error.message : "";
+  if (
+    errorName === "QuotaExceededError" ||
+    errorName === "NS_ERROR_DOM_QUOTA_REACHED" ||
+    /quota exceeded/i.test(errorMessage)
+  ) {
+    return "Browser storage is full. Export your last committed save from Settings, then free space in this browser before saving again.";
+  }
   return error instanceof Error
     ? error.message
     : "A local profile error occurred.";

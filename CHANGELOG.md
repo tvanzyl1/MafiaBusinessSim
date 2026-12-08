@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — save storage recovery
+
+- Retained one full recovery backup per profile instead of three to reduce local browser storage use. Existing older backups are pruned on the next save.
+- Added clearer guidance when browser storage is full and when another tab prevents save access.
+
 ## Unreleased — M22 business owner withdrawals
 
 - Active player-owned businesses can transfer an entered amount from business cash to personal cash. Withdrawals are ledgered transfers and do not affect business profit or expense reports.

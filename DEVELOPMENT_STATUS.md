@@ -1,5 +1,11 @@
 # Development status
 
+## Save storage maintenance — 2026-12-08
+
+Reduced per-profile recovery retention from three full save copies to one. On the next successful save, older backup keys for that profile are removed before the current committed save is copied to its recovery key; the current primary remains intact if backup writing fails. Added actionable storage-quota guidance and clarified the read-only notice for cross-tab writer conflicts. No save schema change.
+
+Automated tests and manual iPad/browser verification were not run for this maintenance change.
+
 Status: M22 implementation complete; awaiting owner acceptance.
 Active milestone: M22. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M20, M21.
 
