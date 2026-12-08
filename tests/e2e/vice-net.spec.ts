@@ -248,7 +248,9 @@ test("rejects invalid imports and exposes save failures as a read-only profile",
   });
   await page.getByRole("button", { name: "Select" }).click();
   await expect(page.getByText("READ-ONLY PROFILE")).toBeVisible();
-  await expect(page.getByRole("alert")).toContainText(/quota exceeded/i);
+  await expect(page.getByRole("alert")).toContainText(
+    /browser storage is full/i,
+  );
 });
 
 test("starts a timed job, settles payment once and keeps it settled after reload", async ({

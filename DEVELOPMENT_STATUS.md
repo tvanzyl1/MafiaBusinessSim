@@ -4,7 +4,7 @@
 
 Reduced per-profile recovery retention from three full save copies to one. On the next successful save, older backup keys for that profile are removed before the current committed save is copied to its recovery key; the current primary remains intact if backup writing fails. Added actionable storage-quota guidance and clarified the read-only notice for cross-tab writer conflicts. No save schema change.
 
-Automated tests and manual iPad/browser verification were not run for this maintenance change.
+Validation follow-up: `npm run validate` passed after formatting `src/persistence/profiles.ts` and updating the quota-failure E2E assertion to match the actionable storage-full message. Lint, formatting, typecheck, 159 unit/UI tests, 27 integration/persistence tests, 2 simulation tests, production build, deployment checks, and all 20 E2E tests passed. The build still reports the existing bundle-size warning (>500 kB). Manual iPad/browser verification was not performed.
 
 Status: M22 implementation complete; awaiting owner acceptance.
 Active milestone: M22. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M20, M21.

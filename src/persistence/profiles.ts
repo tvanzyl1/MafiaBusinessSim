@@ -232,8 +232,7 @@ function rotateBackups(
   for (const key of storage.keys()) {
     if (key.startsWith(`${BACKUP_KEY_PREFIX}${profileId}:`)) {
       const index = Number(key.slice(key.lastIndexOf(":") + 1));
-      if (Number.isInteger(index) && index > 0)
-        storage.removeItem(key);
+      if (Number.isInteger(index) && index > 0) storage.removeItem(key);
     }
   }
   // Keep the last committed primary as the recovery point before replacing it.
