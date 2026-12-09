@@ -59,4 +59,77 @@ describe("M12 management dashboard", () => {
       screen.getAllByText(/Hire and assign a manager in Personnel first/),
     ).toHaveLength(20);
   });
+
+  it("explains a paused policy with no assigned manager and prevents a stale resume", () => {
+    const initial = createInitialState({ seed: 13, startingCashCents: 1_000 });
+    if (!initial.ok) throw new Error(initial.error.message);
+    const business = {
+      businessId: "business-paused-policy",
+      definitionId: "business.trading-stall",
+      propertyId: "property.southside-market-stall",
+      ownerId: initial.value.playerId,
+      status: "active" as const,
+      establishedMinute: 0,
+      isOpen: true,
+      pricePerCustomerCents: 650,
+      stockUnits: 0,
+      stockCostCents: 0,
+      staffingUnits: 1 as const,
+      upgradeLevel: 0,
+      equipmentCondition: 100,
+      arrearsCents: 0,
+      nextTradeMinute: 60,
+      customersServed: 0,
+      revenueCents: 0,
+      costOfGoodsCents: 0,
+      operatingCostCents: 0,
+      assignedEmployeeIds: [],
+      inboundUnits: 0,
+      inboundCostCents: 0,
+    };
+    const envelope = {
+      gameState: {
+        ...initial.value,
+        businessState: {
+          ...initial.value.businessState,
+          businesses: [business],
+        },
+        managementState: {
+          ...initial.value.managementState,
+          policies: [
+            {
+              businessId: business.businessId,
+              managerEmployeeId: "employee-moved-away",
+              division: "retail",
+              enabled: false,
+              autoReorder: true,
+              autoRepair: true,
+              autoReplaceWorker: true,
+              autoPrice: true,
+              reorderThresholdUnits: 20,
+              reorderTargetUnits: 70,
+              repairConditionThreshold: 60,
+              minimumPriceCents: 500,
+              maximumPriceCents: 800,
+              dailyBudgetCents: 100_000,
+            },
+          ],
+        },
+      },
+    } as unknown as SaveEnvelope;
+
+    render(<ManagementApp envelope={envelope} onCommand={() => undefined} />);
+
+    expect(
+      screen.getByText(
+        "Assigned manager unavailable · policy paused for owner review",
+      ),
+    ).toHaveAttribute("role", "status");
+    expect(
+      screen.getByText(/Hire and assign a supervisor or manager in Personnel/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Resume manager policy" }),
+    ).toBeDisabled();
+  });
 });

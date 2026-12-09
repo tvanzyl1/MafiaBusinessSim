@@ -441,6 +441,20 @@ function assign(
         }
       : b,
   );
+  const affectedPolicies = state.managementState.policies.filter(
+    (policy) => policy.managerEmployeeId === employee.employeeId,
+  );
+  const managerExceptions = affectedPolicies
+    .filter((policy) => policy.enabled)
+    .map((policy) => ({
+      exceptionId: `${policy.businessId}:manager_missing:${Math.floor(state.clockMinute / 1_440) * 1_440}`,
+      businessId: policy.businessId,
+      action: "manager_missing" as const,
+      reason:
+        "The assigned manager was reassigned. Automation was paused for owner review.",
+      createdMinute: state.clockMinute,
+      status: "open" as const,
+    }));
   draft = {
     ...draft,
     revision: state.revision + 1,
@@ -457,6 +471,23 @@ function assign(
           ? { ...e, assignedBusinessId: c.businessId, nextPayrollMinute: due }
           : e,
       ),
+    },
+    managementState: {
+      ...state.managementState,
+      policies: state.managementState.policies.map((policy) =>
+        policy.managerEmployeeId === employee.employeeId
+          ? { ...policy, enabled: false }
+          : policy,
+      ),
+      exceptions: [
+        ...state.managementState.exceptions,
+        ...managerExceptions.filter(
+          (exception) =>
+            !state.managementState.exceptions.some(
+              (entry) => entry.exceptionId === exception.exceptionId,
+            ),
+        ),
+      ],
     },
   };
   void arrears;

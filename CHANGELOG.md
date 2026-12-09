@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — manager reassignment recovery
+
+- Reassigning a manager now pauses their old business policy and records an owner-attention exception. Management explains when a paused policy has no eligible manager, disables the stale resume action, and applies the selected replacement when resuming.
+
 ## Unreleased — save storage recovery
 
 - Retained one full recovery backup per profile instead of three to reduce local browser storage use. Existing older backups are pruned on the next save.

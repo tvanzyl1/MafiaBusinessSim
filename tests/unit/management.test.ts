@@ -77,6 +77,30 @@ function configure(
 }
 
 describe("M12 earned delegation and management by exception", () => {
+  it("pauses an old business policy and records an exception when its manager is reassigned", () => {
+    const { state: preparedState, businessId, managerId } = prepared();
+    const configured = configure(preparedState, businessId, managerId);
+    const reassigned = apply(configured, {
+      type: "assignEmployee",
+      employeeId: managerId,
+      businessId: null,
+    });
+
+    expect(reassigned.managementState.policies[0]).toMatchObject({
+      businessId,
+      managerEmployeeId: managerId,
+      enabled: false,
+    });
+    expect(reassigned.managementState.exceptions).toContainEqual(
+      expect.objectContaining({
+        businessId,
+        action: "manager_missing",
+        status: "open",
+      }),
+    );
+    expect(validateState(reassigned).ok).toBe(true);
+  });
+
   it("runs a bounded reorder and replaces a vacant worker role on the virtual clock", () => {
     const { state: preparedState, businessId, managerId } = prepared();
     const state = configure(preparedState, businessId, managerId);

@@ -1,5 +1,13 @@
 # Development status
 
+## Manager reassignment recovery — 2026-12-09
+
+Fixed manager reassignment so an old business policy pauses immediately and records an owner-attention exception. In Management, an unavailable former manager is identified, the stale Resume action is disabled until an eligible supervisor or manager is assigned, and resuming sends the currently selected manager ID. No save schema or confirmed design change.
+
+Validation: `npm run validate` passed: lint, formatting, strict typecheck, 161 unit/UI tests, 27 integration tests, 2 simulation tests, production build, deployment artifact checks, and 20 Playwright E2E tests. The build reports the existing >500 kB bundle warning (595.13 kB). Manual in-browser/mobile verification was not performed.
+
+Status: bug fix complete; M22 remains awaiting owner acceptance. Exact next milestone: owner review of M22; no progression requested.
+
 ## Save storage maintenance — 2026-12-08
 
 Reduced per-profile recovery retention from three full save copies to one. On the next successful save, older backup keys for that profile are removed before the current committed save is copied to its recovery key; the current primary remains intact if backup writing fails. Added actionable storage-quota guidance and clarified the read-only notice for cross-tab writer conflicts. No save schema change.

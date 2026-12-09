@@ -148,8 +148,15 @@ export function ManagementApp({
                     (employee) =>
                       employee.employeeId === policy?.managerEmployeeId,
                   );
+                  const selectedManagerId =
+                    managerSelections[business.businessId];
                   const managerId =
-                    managerSelections[business.businessId] ??
+                    (selectedManagerId &&
+                    assignedManagers.some(
+                      (employee) => employee.employeeId === selectedManagerId,
+                    )
+                      ? selectedManagerId
+                      : undefined) ??
                     policyManager?.employeeId ??
                     assignedManagers[0]?.employeeId;
                   const cash =
@@ -298,10 +305,19 @@ export function ManagementApp({
                             </>
                           )}
                           <p className="manager-policy-status" role="status">
-                            {policy.enabled
-                              ? "Automation active"
-                              : "Owner override · paused"}
+                            {!policyManager
+                              ? "Assigned manager unavailable · policy paused for owner review"
+                              : policy.enabled
+                                ? "Automation active"
+                                : "Owner override · paused"}
                           </p>
+                          {!policyManager && assignedManagers.length === 0 && (
+                            <p className="muted">
+                              Hire and assign a supervisor or manager in
+                              Personnel, then appoint them here to resume this
+                              policy.
+                            </p>
+                          )}
                           <p className="muted">
                             Reorder ≤ {policy.reorderThresholdUnits} units ·
                             repair at {policy.repairConditionThreshold}% · price
@@ -311,11 +327,13 @@ export function ManagementApp({
                           </p>
                           <button
                             type="button"
-                            disabled={disabled}
+                            disabled={disabled || !managerId}
                             onClick={() =>
+                              managerId &&
                               onCommand({
                                 ...policy,
                                 type: "configureBusinessManagement",
+                                managerEmployeeId: managerId,
                                 enabled: !policy.enabled,
                               })
                             }
