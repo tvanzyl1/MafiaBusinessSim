@@ -272,6 +272,7 @@ describe("M20 dashboard projections", () => {
     state.businessState.businesses = [
       {
         businessId: "business-player",
+        name: "Player Shop",
         definitionId: businessDefinition.id,
         propertyId: property.id,
         ownerId: state.playerId,

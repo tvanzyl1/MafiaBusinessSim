@@ -340,7 +340,7 @@ function recruit(
   if (
     !definition ||
     state.workforceState.employees.some(
-      (e) => e.definitionId === c.definitionId && e.status === "active",
+      (e) => e.definitionId === c.definitionId,
     )
   )
     return failure(

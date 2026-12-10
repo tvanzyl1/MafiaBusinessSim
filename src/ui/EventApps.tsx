@@ -140,7 +140,7 @@ export function Intelligence({ envelope }: { envelope: SaveEnvelope }) {
           .filter((business) => business.status === "active")
           .map((business) => (
             <article className="panel job-card" key={business.businessId}>
-              <h3>{business.definitionId}</h3>
+              <h3>{business.name}</h3>
               <p>
                 Heat: {eventSystem.businessHeat[business.businessId] ?? 0} / 100
               </p>

@@ -74,6 +74,30 @@ describe("M07 workforce and supply logistics", () => {
     expect(state.workforceState.payrollArrearsCents).toBe(0);
     expect(validateState(state).ok).toBe(true);
   });
+  it("keeps a dismissed named candidate out of the recruitment pool", () => {
+    const { state } = business();
+    let hired = apply(state, {
+      type: "recruitEmployee",
+      definitionId: "employee.maria-ortiz",
+    });
+    const employeeId = hired.workforceState.employees[0]!.employeeId;
+    hired = apply(hired, { type: "dismissEmployee", employeeId });
+    const rejected = execute(hired, {
+      type: "recruitEmployee",
+      requestId: "wf:rehire-dismissed",
+      definitionId: "employee.maria-ortiz",
+    });
+    expect(rejected).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_EMPLOYEE" },
+    });
+    expect(hired.workforceState.employees).toHaveLength(1);
+    expect(hired.workforceState.employees[0]).toMatchObject({
+      employeeId,
+      status: "dismissed",
+      assignedBusinessId: null,
+    });
+  });
   it("recruits, assigns and pays daily payroll with arrears tracked atomically", () => {
     const { businessId } = business();
     let state = business().state;

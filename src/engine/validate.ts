@@ -27,7 +27,7 @@ import { RENTAL_TENANT_PROFILES } from "../content/propertyPortfolio";
 
 export function validateState(state: GameState): Result<true> {
   if (
-    state.stateVersion !== 14 ||
+    state.stateVersion !== 15 ||
     !Number.isSafeInteger(state.revision) ||
     state.revision < 0 ||
     !Number.isSafeInteger(state.clockMinute) ||

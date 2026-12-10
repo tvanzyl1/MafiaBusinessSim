@@ -79,7 +79,12 @@ export function ManagementApp({
               key={exception.exceptionId}
             >
               <div>
-                <strong>{businessName(exception.businessId)}</strong>
+                <strong>
+                  {businessName(
+                    state.businessState.businesses,
+                    exception.businessId,
+                  )}
+                </strong>
                 <p>{exception.reason}</p>
               </div>
               <button
@@ -176,10 +181,9 @@ export function ManagementApp({
                       key={business.businessId}
                     >
                       <p className="eyebrow">
-                        {definition.category.toUpperCase()} /{" "}
-                        {business.businessId}
+                        {definition.category.toUpperCase()} / {definition.name}
                       </p>
-                      <h3>{definition.name}</h3>
+                      <h3>{business.name}</h3>
                       <dl>
                         <div>
                           <dt>Equipment</dt>
@@ -393,11 +397,14 @@ function defaultPolicy(
   };
 }
 
-function businessName(businessId: string): string {
-  const business = BUSINESS_DEFINITIONS.find(
-    (entry) => entry.id === businessId,
+function businessName(
+  businesses: SaveEnvelope["gameState"]["businessState"]["businesses"],
+  businessId: string,
+): string {
+  return (
+    businesses.find((entry) => entry.businessId === businessId)?.name ??
+    businessId
   );
-  return business?.name ?? businessId;
 }
 
 function formatMoney(cents: number): string {

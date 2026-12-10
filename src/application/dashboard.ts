@@ -1,5 +1,4 @@
 import { EVENT_DEFINITIONS } from "../content/events";
-import { BUSINESS_DEFINITIONS } from "../content/business";
 import { PROPERTY_DEFINITIONS } from "../content/city";
 import { EMPLOYEE_DEFINITIONS } from "../content/workforce";
 import {
@@ -50,9 +49,6 @@ const eventDefinitionById = new Map(
 );
 const propertyDefinitionById = new Map(
   PROPERTY_DEFINITIONS.map((definition) => [definition.id, definition]),
-);
-const businessDefinitionById = new Map(
-  BUSINESS_DEFINITIONS.map((definition) => [definition.id, definition]),
 );
 const employeeDefinitionById = new Map(
   EMPLOYEE_DEFINITIONS.map((definition) => [definition.id, definition]),
@@ -248,7 +244,7 @@ function getScheduledObligations(state: GameState): ScheduledObligation[] {
       if (employee && business && definition)
         obligations.push({
           id: task.id,
-          label: `Payroll · ${businessDefinitionById.get(business.definitionId)?.name ?? "business"}`,
+          label: `Payroll · ${business.name}`,
           dueMinute: task.dueMinute,
           amountCents: definition.dailyWageCents,
           fundingSource: "Business funds",

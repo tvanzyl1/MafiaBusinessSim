@@ -57,6 +57,51 @@ function leasedStall(): { state: GameState; businessId: string } {
 }
 
 describe("M06 business lifecycle and trade", () => {
+  it("assigns readable default trading names and accepts validated renames", () => {
+    const { state, businessId } = leasedStall();
+    expect(state.businessState.businesses[0]?.name).toBe(
+      "Trading Stall · Southside Market Stall",
+    );
+    const renamed = execute(state, {
+      type: "renameBusiness",
+      requestId: "rename:valid",
+      businessId,
+      name: "  Neon Suds  ",
+    });
+    expect(renamed.ok).toBe(true);
+    if (!renamed.ok) return;
+    expect(renamed.value.businessState.businesses[0]?.name).toBe("Neon Suds");
+    expect(validateState(renamed.value).ok).toBe(true);
+  });
+
+  it("rejects invalid or unavailable business renames atomically", () => {
+    const { state, businessId } = leasedStall();
+    for (const [index, name] of ["", "   ", "x".repeat(41)].entries()) {
+      const rejected = execute(state, {
+        type: "renameBusiness",
+        requestId: `rename:invalid:${index}`,
+        businessId,
+        name,
+      });
+      expect(rejected.ok).toBe(false);
+      expect(rejected).toMatchObject({
+        ok: false,
+        error: { code: "INVALID_BUSINESS" },
+      });
+      expect(state.businessState.businesses[0]?.name).toBe(
+        "Trading Stall · Southside Market Stall",
+      );
+    }
+    const missing = execute(state, {
+      type: "renameBusiness",
+      requestId: "rename:missing",
+      businessId: "business-999999",
+      name: "Missing",
+    });
+    expect(missing.ok).toBe(false);
+    expect(missing.ok ? missing.value : state).toEqual(state);
+  });
+
   it("validates the available business definitions", () => {
     expect(BUSINESS_DEFINITIONS.map(({ id }) => id)).toEqual([
       "business.trading-stall",

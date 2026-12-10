@@ -290,9 +290,7 @@ export function settleManagementReviewTask(
           (entry) =>
             entry.role === "worker" &&
             !state.workforceState.employees.some(
-              (employee) =>
-                employee.definitionId === entry.id &&
-                employee.status === "active",
+              (employee) => employee.definitionId === entry.id,
             ),
         );
         const worker = replacement;

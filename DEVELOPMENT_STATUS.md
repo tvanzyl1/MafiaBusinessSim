@@ -1,12 +1,20 @@
 # Development status
 
+## M23 implementation — 2026-12-10
+
+Owner authorized M23 implementation on 2026-12-10. The business and personnel scope is confirmed in C29. Added editable trading names, save schema 15 migration, consistent display labels, prevention of dismissed candidates returning to hiring/replacement, and grouped former employment history with individual arrears preserved.
+
+Validation: `npm run validate` passed. Lint, formatting, strict typecheck; 167 unit/UI tests; 28 integration/persistence tests; 2 simulation tests; production build; deployment artifact and project-path checks; and all 20 Playwright E2E tests passed. The build reports the existing >500 kB bundle warning (598.77 kB). Project-path smoke passed at `/MafiaBusinessSim/` with schema 15, no failed assets or console errors, and no 320 px overflow. Manual browser/device verification was not performed.
+
+Status: M23 implementation and automated validation complete; awaiting owner acceptance. No later milestone is authorized.
+
 ## Manager reassignment recovery — 2026-12-09
 
 Fixed manager reassignment so an old business policy pauses immediately and records an owner-attention exception. In Management, an unavailable former manager is identified, the stale Resume action is disabled until an eligible supervisor or manager is assigned, and resuming sends the currently selected manager ID. No save schema or confirmed design change.
 
 Validation: `npm run validate` passed: lint, formatting, strict typecheck, 161 unit/UI tests, 27 integration tests, 2 simulation tests, production build, deployment artifact checks, and 20 Playwright E2E tests. The build reports the existing >500 kB bundle warning (595.13 kB). Manual in-browser/mobile verification was not performed.
 
-Status: bug fix complete; M22 remains awaiting owner acceptance. Exact next milestone: owner review of M22; no progression requested.
+Status: bug fix complete; M22 accepted by the owner on 2026-12-10. M23 is authorized and in progress; stop for owner acceptance before any later milestone.
 
 ## Save storage maintenance — 2026-12-08
 
@@ -14,18 +22,22 @@ Reduced per-profile recovery retention from three full save copies to one. On th
 
 Validation follow-up: `npm run validate` passed after formatting `src/persistence/profiles.ts` and updating the quota-failure E2E assertion to match the actionable storage-full message. Lint, formatting, typecheck, 159 unit/UI tests, 27 integration/persistence tests, 2 simulation tests, production build, deployment checks, and all 20 E2E tests passed. The build still reports the existing bundle-size warning (>500 kB). Manual iPad/browser verification was not performed.
 
-Status: M22 implementation complete; awaiting owner acceptance.
-Active milestone: M22. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M20, M21.
+Status: M22 implementation complete and accepted by the owner on 2026-12-10.
+Active milestone: M23. Accepted milestones: M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M20, M21, M22.
 
 | Item                                   | Status                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Game concept and confirmed decisions   | Documented                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Provisional tuning and design defaults | Documented; M15 simulation review recorded below; balance remains provisional                                                                                                                                                                                                                                                                                                                                                                    |
 | Repository/tooling                     | Implemented: Node 24 pin, npm lockfile, strict TypeScript, React/Vite/Zustand, lint/format and test scripts                                                                                                                                                                                                                                                                                                                                      |
-| Simulation and UI                      | M01 deterministic engine; M04 personal economy; M05 city/property market; M06 businesses; M07 crew/logistics; M08 events and police pressure; M09 organizations; M10 rival economies and competitive markets; M11 territory and development; M12 managers and automation; M13 campaign and achievements; M14 catalogue, loans and financial reporting; M15 bounded archives and retention; M21 owned homes, rentals, upkeep and market valuation; M22 owner withdrawals |
-| Saves/migrations                       | M02 local versioned slots; migration chain through M21 schema 13→14; detailed ledger retention, monthly archive summaries and compatibility checks                                                                                                                                                                                                                                                                                               |
+| Simulation and UI                      | M01 deterministic engine; M04 personal economy; M05 city/property market; M06 businesses; M07 crew/logistics; M08 events and police pressure; M09 organizations; M10 rival economies and competitive markets; M11 territory and development; M12 managers and automation; M13 campaign and achievements; M14 catalogue, loans and financial reporting; M15 bounded archives and retention; M21 owned homes, rentals, upkeep and market valuation; M22 owner withdrawals; M23 trading names and personnel roster integrity |
+| Saves/migrations                       | M02 local versioned slots; migration chain through M23 schema 14→15; detailed ledger retention, monthly archive summaries and compatibility checks                                                                                                                                                                                                                                                                                               |
 | CI and deployment                      | CI validation; manual Pages workflow deploys validated `dist` through the `github-pages` environment                                                                                                                                                                                                                                                                                                                                             |
-| Automated tests                        | M22 validation: 159 unit/UI, 27 integration/persistence, 2 simulation and 20 E2E tests; lint, format, typecheck, production build, project-path smoke and deployment artifact check                                                                                                                                                                                                                                                              |
+| Automated tests                        | M23 validation: 167 unit/UI, 28 integration/persistence, 2 simulation and 20 E2E tests; lint, format, typecheck, production build, project-path smoke and deployment artifact check                                                                                                                                                                                                                                                              |
+
+## M22 acceptance — 2026-12-10
+
+Owner accepted M22 and authorized M23 implementation.
 
 ## M12 acceptance — 2026-12-05
 

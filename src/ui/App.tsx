@@ -1384,16 +1384,21 @@ function Personnel({
   onCommand: (command: WorkforceAction) => void;
 }) {
   const state = envelope.gameState;
-  const active = state.workforceState.employees.filter(
-    (e) => e.status === "active",
-  );
   const candidates = EMPLOYEE_DEFINITIONS.filter(
-    (d) => !active.some((e) => e.definitionId === d.id),
+    (d) => !state.workforceState.employees.some((e) => e.definitionId === d.id),
   );
   const businesses = state.businessState.businesses.filter(
     (b) => b.status === "active" && b.ownerId === state.playerId,
   );
   const arrears = state.workforceState.payrollArrearsCents;
+  const employeeGroups = Array.from(
+    state.workforceState.employees.reduce((groups, employee) => {
+      const group = groups.get(employee.definitionId) ?? [];
+      group.push(employee);
+      groups.set(employee.definitionId, group);
+      return groups;
+    }, new Map<string, typeof state.workforceState.employees>()),
+  );
   return (
     <section className="page-content" aria-labelledby="personnel-heading">
       <p className="eyebrow">VICE-NET / PERSONNEL</p>
@@ -1438,72 +1443,123 @@ function Personnel({
         </p>
       </div>
       <div className="job-list">
-        {state.workforceState.employees.map((employee) => {
+        {employeeGroups.map(([definitionId, records]) => {
           const definition = EMPLOYEE_DEFINITIONS.find(
-            (d) => d.id === employee.definitionId,
+            (d) => d.id === definitionId,
           )!;
+          const activeRecords = records.filter(
+            (record) => record.status === "active",
+          );
+          const formerRecords = records.filter(
+            (record) => record.status === "dismissed",
+          );
           return (
-            <article className="panel job-card" key={employee.employeeId}>
+            <article className="panel job-card" key={definitionId}>
               <p className="eyebrow">
-                {employee.status.toUpperCase()} · {employee.role}
+                {activeRecords.length > 0 ? "ACTIVE" : "FORMER STAFF"} ·{" "}
+                {definition.role}
               </p>
               <h2>{definition.name}</h2>
-              <p>
-                {formatMoney(definition.dailyWageCents)} daily · personal
-                arrears {formatMoney(employee.payrollArrearsCents)}
-              </p>
-              <label htmlFor={`assignment-${employee.employeeId}`}>
-                Business assignment
-              </label>
-              <select
-                id={`assignment-${employee.employeeId}`}
-                disabled={loading || employee.assignedOperationId !== null}
-                value={employee.assignedBusinessId ?? ""}
-                onChange={(event) =>
-                  onCommand({
-                    type: "assignEmployee",
-                    employeeId: employee.employeeId,
-                    businessId: event.target.value || null,
-                  })
-                }
-              >
-                <option value="">Unassigned</option>
-                {businesses.map((b) => (
-                  <option value={b.businessId} key={b.businessId}>
-                    {b.definitionId}
-                  </option>
-                ))}
-              </select>
-              {employee.payrollArrearsCents > 0 && (
-                <button
-                  disabled={
-                    loading ||
-                    state.accounts["account.player.cash"]!.balanceCents <
-                      employee.payrollArrearsCents
-                  }
-                  onClick={() =>
-                    onCommand({
-                      type: "payPayrollArrears",
-                      employeeId: employee.employeeId,
-                      amountCents: employee.payrollArrearsCents,
-                    })
-                  }
-                >
-                  Pay arrears
-                </button>
-              )}
-              {employee.status === "active" && (
-                <button
-                  disabled={loading || employee.assignedOperationId !== null}
-                  onClick={() =>
-                    onCommand({
-                      type: "dismissEmployee",
-                      employeeId: employee.employeeId,
-                    })
-                  }
-                >
-                  Dismiss
-                </button>
+              {activeRecords.map((employee) => (
+                <section className="employee-term" key={employee.employeeId}>
+                  <p>
+                    Active employment · {formatMoney(definition.dailyWageCents)}{" "}
+                    daily · personal arrears{" "}
+                    {formatMoney(employee.payrollArrearsCents)}
+                  </p>
+                  <label htmlFor={`assignment-${employee.employeeId}`}>
+                    Business assignment
+                  </label>
+                  <select
+                    id={`assignment-${employee.employeeId}`}
+                    disabled={loading || employee.assignedOperationId !== null}
+                    value={employee.assignedBusinessId ?? ""}
+                    onChange={(event) =>
+                      onCommand({
+                        type: "assignEmployee",
+                        employeeId: employee.employeeId,
+                        businessId: event.target.value || null,
+                      })
+                    }
+                  >
+                    <option value="">Unassigned</option>
+                    {businesses.map((business) => (
+                      <option
+                        value={business.businessId}
+                        key={business.businessId}
+                      >
+                        {business.name}
+                      </option>
+                    ))}
+                  </select>
+                  {employee.payrollArrearsCents > 0 && (
+                    <button
+                      disabled={
+                        loading ||
+                        state.accounts["account.player.cash"]!.balanceCents <
+                          employee.payrollArrearsCents
+                      }
+                      onClick={() =>
+                        onCommand({
+                          type: "payPayrollArrears",
+                          employeeId: employee.employeeId,
+                          amountCents: employee.payrollArrearsCents,
+                        })
+                      }
+                    >
+                      Pay arrears
+                    </button>
+                  )}
+                  <button
+                    disabled={loading || employee.assignedOperationId !== null}
+                    onClick={() =>
+                      onCommand({
+                        type: "dismissEmployee",
+                        employeeId: employee.employeeId,
+                      })
+                    }
+                  >
+                    Dismiss
+                  </button>
+                </section>
+              ))}
+              {formerRecords.length > 0 && (
+                <details className="employee-history">
+                  <summary>
+                    Employment history · {formerRecords.length} former record
+                    {formerRecords.length === 1 ? "" : "s"}
+                  </summary>
+                  {formerRecords.map((employee) => (
+                    <div className="employee-term" key={employee.employeeId}>
+                      <p>
+                        Former {employee.role.replaceAll("_", " ")} · hired Day{" "}
+                        {dayNumber(employee.hiredMinute)} ·{" "}
+                        {formatMoney(definition.dailyWageCents)} daily ·
+                        personal arrears{" "}
+                        {formatMoney(employee.payrollArrearsCents)}
+                      </p>
+                      <p className="muted">No active business assignment</p>
+                      {employee.payrollArrearsCents > 0 && (
+                        <button
+                          disabled={
+                            loading ||
+                            state.accounts["account.player.cash"]!
+                              .balanceCents < employee.payrollArrearsCents
+                          }
+                          onClick={() =>
+                            onCommand({
+                              type: "payPayrollArrears",
+                              employeeId: employee.employeeId,
+                              amountCents: employee.payrollArrearsCents,
+                            })
+                          }
+                        >
+                          Pay arrears
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </details>
               )}
             </article>
           );

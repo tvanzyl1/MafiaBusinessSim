@@ -9,6 +9,7 @@ import type { SaveEnvelope } from "../persistence/save";
 import type { BusinessCommand } from "../engine";
 import type { WorkforceCommand } from "../engine";
 import { propertyDefinitionForState } from "../engine/propertyCatalog";
+import { defaultBusinessName } from "../engine/businessNames";
 import { currentSupplyUnitPriceCents } from "../engine/marketPricing";
 import {
   BUSINESS_STORAGE_CAPACITY_UNITS,
@@ -38,6 +39,7 @@ export function Businesses({
   const state = envelope.gameState;
   const [propertyId, setPropertyId] = useState("");
   const [definitionId, setDefinitionId] = useState(BUSINESS_DEFINITIONS[0]!.id);
+  const [newBusinessName, setNewBusinessName] = useState<string | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
   const allBusinesses = state.businessState.businesses;
   const businesses = allBusinesses.filter(
@@ -95,6 +97,11 @@ export function Businesses({
     compatibleDefinitions.find(
       (definition) => definition.id === definitionId,
     ) ?? compatibleDefinitions[0];
+  const suggestedBusinessName =
+    selectedProperty && selectedDefinition
+      ? defaultBusinessName(selectedDefinition.id, selectedProperty.id)
+      : "";
+  const establishmentName = newBusinessName ?? suggestedBusinessName;
   const activeCount = businesses.filter(
     (business) => business.status === "active",
   ).length;
@@ -148,6 +155,7 @@ export function Businesses({
               value={selectedProperty?.id ?? ""}
               onChange={(event) => {
                 setPropertyId(event.target.value);
+                setNewBusinessName(null);
                 const nextProperty = eligibleProperties.find(
                   (property) => property.id === event.target.value,
                 );
@@ -174,7 +182,10 @@ export function Businesses({
                 <select
                   id="business-type"
                   value={selectedDefinition?.id ?? ""}
-                  onChange={(event) => setDefinitionId(event.target.value)}
+                  onChange={(event) => {
+                    setDefinitionId(event.target.value);
+                    setNewBusinessName(null);
+                  }}
                 >
                   {compatibleDefinitions.map((definition) => (
                     <option key={definition.id} value={definition.id}>
@@ -183,6 +194,13 @@ export function Businesses({
                     </option>
                   ))}
                 </select>
+                <label htmlFor="new-business-name">Trading name</label>
+                <input
+                  id="new-business-name"
+                  maxLength={40}
+                  value={establishmentName}
+                  onChange={(event) => setNewBusinessName(event.target.value)}
+                />
                 <button
                   type="button"
                   disabled={
@@ -190,13 +208,15 @@ export function Businesses({
                     !selectedDefinition ||
                     cash < selectedDefinition.fitOutCostCents
                   }
-                  onClick={() =>
+                  onClick={() => {
                     onCommand({
                       type: "establishBusiness",
                       propertyId: selectedProperty!.id,
                       definitionId: selectedDefinition!.id,
-                    })
-                  }
+                      name: establishmentName,
+                    });
+                    setNewBusinessName(null);
+                  }}
                 >
                   Establish business
                 </button>
@@ -245,7 +265,8 @@ export function Businesses({
                   <p className="eyebrow">
                     {business.status.toUpperCase()} · {property.name}
                   </p>
-                  <h2>{definition.name}</h2>
+                  <h2>{business.name}</h2>
+                  <p className="muted">{definition.name}</p>
                 </div>
                 <span className="status-chip">
                   {business.isOpen ? "OPEN" : "CLOSED"}
@@ -301,6 +322,42 @@ export function Businesses({
               </dl>
               {business.status === "active" ? (
                 <>
+                  <div className="business-form business-name-control">
+                    <label htmlFor={`business-name-${business.businessId}`}>
+                      Trading name
+                    </label>
+                    <input
+                      id={`business-name-${business.businessId}`}
+                      maxLength={40}
+                      value={
+                        values[`name:${business.businessId}`] ?? business.name
+                      }
+                      onChange={(event) =>
+                        setValues({
+                          ...values,
+                          [`name:${business.businessId}`]: event.target.value,
+                        })
+                      }
+                    />
+                    <button
+                      type="button"
+                      disabled={
+                        loading ||
+                        !values[`name:${business.businessId}`]?.trim() ||
+                        values[`name:${business.businessId}`]?.trim() ===
+                          business.name
+                      }
+                      onClick={() =>
+                        onCommand({
+                          type: "renameBusiness",
+                          businessId: business.businessId,
+                          name: values[`name:${business.businessId}`]!.trim(),
+                        })
+                      }
+                    >
+                      Save name
+                    </button>
+                  </div>
                   <div className="business-controls">
                     <button
                       type="button"
@@ -497,7 +554,7 @@ export function Businesses({
                     onClick={() => {
                       if (
                         window.confirm(
-                          `Close ${definition.name} permanently? Remaining stock and equipment value will be written off.`,
+                          `Close ${business.name} permanently? Remaining stock and equipment value will be written off.`,
                         )
                       )
                         onCommand({
@@ -521,7 +578,7 @@ export function Businesses({
                         ) + business.stockCostCents;
                       if (
                         window.confirm(
-                          `Sell ${definition.name} and its remaining stock for an estimated ${money(estimate)}?`,
+                          `Sell ${business.name} and its remaining stock for an estimated ${money(estimate)}?`,
                         )
                       )
                         onCommand({

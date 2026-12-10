@@ -10,6 +10,7 @@ describe("M12 management dashboard", () => {
     if (!initial.ok) throw new Error(initial.error.message);
     const business = {
       businessId: "business-view-1",
+      name: "Trading Stall",
       definitionId: "business.trading-stall",
       propertyId: "property.southside-market-stall",
       ownerId: initial.value.playerId,
@@ -65,6 +66,7 @@ describe("M12 management dashboard", () => {
     if (!initial.ok) throw new Error(initial.error.message);
     const business = {
       businessId: "business-paused-policy",
+      name: "Test Shop",
       definitionId: "business.trading-stall",
       propertyId: "property.southside-market-stall",
       ownerId: initial.value.playerId,

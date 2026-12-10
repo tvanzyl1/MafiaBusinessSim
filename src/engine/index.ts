@@ -203,6 +203,7 @@ function isDevelopmentCommand(command: Command): command is DevelopmentCommand {
 function isBusinessCommand(command: Command): command is BusinessCommand {
   return [
     "establishBusiness",
+    "renameBusiness",
     "purchaseBusinessSupply",
     "fundBusiness",
     "withdrawBusinessFunds",

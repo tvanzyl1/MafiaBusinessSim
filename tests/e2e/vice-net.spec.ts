@@ -175,7 +175,7 @@ test("exports a committed save and imports it into a fresh slot after preview", 
   expect(profileCount).toBe(2);
 });
 
-test("imports an M14 schema 12 profile into the release schema 14 slot", async ({
+test("imports an M14 schema 12 profile into the release schema 15 slot", async ({
   page,
 }) => {
   await page.goto("/");
@@ -211,7 +211,7 @@ test("imports an M14 schema 12 profile into the release schema 14 slot", async (
   ).toBeVisible();
   await page.getByRole("button", { name: "Settings" }).click();
   await expect(
-    page.getByText(/App 1\.0\.0 · Build .* · Save schema 14/),
+    page.getByText(/App 1\.0\.0 · Build .* · Save schema 15/),
   ).toBeVisible();
 });
 
@@ -432,7 +432,7 @@ test("opens the business exchange on a narrow viewport", async ({ page }) => {
   expect(dimensions.pageWidth).toBeLessThanOrEqual(dimensions.viewportWidth);
 });
 
-test("withdraws business cash with the keyboard at 320 px", async ({
+test("names a business, assigns staff, and withdraws funds at 320 px", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 800 });
@@ -488,15 +488,45 @@ test("withdraws business cash with the keyboard at 320 px", async ({
   await page.getByRole("button", { name: "Select" }).click();
   await page.getByRole("button", { name: "Businesses" }).click();
   const businessCard = page.locator(".business-card").filter({
-    has: page.getByRole("heading", { name: "Trading Stall" }),
+    has: page.getByRole("heading", {
+      name: "Trading Stall · Southside Market Stall",
+    }),
   });
-  const amount = businessCard.getByLabel(/Withdraw to personal cash/);
+  await businessCard.getByLabel("Trading name").fill("Neon Suds");
+  await businessCard.getByRole("button", { name: "Save name" }).click();
+  const renamedBusinessCard = page.locator(".business-card").filter({
+    has: page.getByRole("heading", { name: "Neon Suds" }),
+  });
+  await expect(
+    renamedBusinessCard.getByRole("heading", { name: "Neon Suds" }),
+  ).toBeVisible();
+  const amount = renamedBusinessCard.getByLabel(/Withdraw to personal cash/);
   await amount.fill("25.50");
   await amount.press("Tab");
   await page.keyboard.press("Enter");
   await expect(
-    businessCard.getByText("$74.50 USD", { exact: true }),
+    renamedBusinessCard.getByText("$74.50 USD", { exact: true }),
   ).toBeVisible();
+
+  await page.getByRole("button", { name: "Personnel" }).click();
+  await page
+    .locator(".panel")
+    .filter({
+      has: page.getByRole("heading", { name: "Available candidates" }),
+    })
+    .getByRole("button", { name: "Hire" })
+    .first()
+    .click();
+  await page.getByLabel("Business assignment").selectOption(businessId);
+  await expect(
+    page.getByLabel("Business assignment").locator("option:checked"),
+  ).toHaveText("Neon Suds");
+  await page.reload();
+  await page.getByRole("button", { name: "Select" }).click();
+  await page.getByRole("button", { name: "Personnel" }).click();
+  await expect(
+    page.getByLabel("Business assignment").locator("option:checked"),
+  ).toHaveText("Neon Suds");
 
   const dimensions = await page.evaluate(() => ({
     pageWidth: document.documentElement.scrollWidth,
@@ -695,7 +725,7 @@ test("shows same-origin updates and saves before the reload", async ({
       body: JSON.stringify({
         appVersion: "1.0.1",
         buildId: "next-build",
-        schemaVersion: 14,
+        schemaVersion: 15,
       }),
     }),
   );

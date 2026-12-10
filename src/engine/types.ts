@@ -395,6 +395,7 @@ export type TerritoryState = {
 
 export type BusinessInstance = {
   businessId: string;
+  name: string;
   definitionId: string;
   propertyId: string;
   ownerId: string;
@@ -658,7 +659,7 @@ export type RealEstateState = {
 };
 
 export type GameState = {
-  stateVersion: 9 | 10 | 11 | 12 | 13 | 14;
+  stateVersion: 9 | 10 | 11 | 12 | 13 | 14 | 15;
   revision: number;
   clockMinute: number;
   playerId: string;
@@ -825,6 +826,14 @@ export type EstablishBusinessCommand = {
   requestId: string;
   propertyId: string;
   definitionId: string;
+  name?: string;
+};
+
+export type RenameBusinessCommand = {
+  type: "renameBusiness";
+  requestId: string;
+  businessId: string;
+  name: string;
 };
 
 export type PurchaseBusinessSupplyCommand = {
@@ -896,6 +905,7 @@ export type SellBusinessCommand = {
 
 export type BusinessCommand =
   | EstablishBusinessCommand
+  | RenameBusinessCommand
   | PurchaseBusinessSupplyCommand
   | FundBusinessCommand
   | WithdrawBusinessFundsCommand

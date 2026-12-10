@@ -245,7 +245,7 @@ export function createInitialState(options: {
   const organizationRuntime = initializeOrganizationState();
 
   const initial: GameState = {
-    stateVersion: 14,
+    stateVersion: 15,
     revision: 0,
     clockMinute: 0,
     playerId,
@@ -327,6 +327,6 @@ export function createInitialState(options: {
   if (!management.ok) return management;
   const campaign = initializeCampaign(management.value);
   return campaign.ok
-    ? { ok: true, value: { ...campaign.value, stateVersion: 14 } }
+    ? { ok: true, value: { ...campaign.value, stateVersion: 15 } }
     : campaign;
 }

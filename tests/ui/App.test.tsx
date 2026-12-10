@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -408,5 +409,59 @@ describe("VICE-NET profiles and shell", () => {
     ).toBeInTheDocument();
     await user.click(screen.getAllByRole("button", { name: "Hire" })[0]!);
     expect(await screen.findByText(/Maria Ortiz/)).toBeInTheDocument();
+  });
+
+  it("shows dismissed staff as grouped read-only history and keeps them unavailable", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText("Profile name"), "Crew History");
+    await user.click(
+      screen.getByRole("button", { name: "Create local profile" }),
+    );
+    await screen.findByRole("heading", { name: "Welcome back, Crew History" });
+    await user.click(screen.getByRole("button", { name: "Personnel" }));
+    await screen.findByRole("heading", { name: "Crew and payroll" });
+    const candidates = screen
+      .getByRole("heading", { name: "Available candidates" })
+      .closest<HTMLElement>(".panel")!;
+    await user.click(
+      within(candidates).getAllByRole("button", { name: "Hire" })[0]!,
+    );
+    await user.click(await screen.findByRole("button", { name: "Dismiss" }));
+
+    const currentProfile = useAppStore.getState().activeProfile!;
+    const former = currentProfile.gameState.workforceState.employees[0]!;
+    act(() => {
+      useAppStore.setState({
+        activeProfile: {
+          ...currentProfile,
+          gameState: {
+            ...currentProfile.gameState,
+            workforceState: {
+              ...currentProfile.gameState.workforceState,
+              employees: [
+                ...currentProfile.gameState.workforceState.employees,
+                { ...former, employeeId: "employee-legacy-duplicate" },
+              ],
+            },
+          },
+        },
+      });
+    });
+    expect(
+      useAppStore.getState().activeProfile?.gameState.workforceState.employees,
+    ).toHaveLength(2);
+
+    const history = screen.getByText(/Employment history/);
+    expect(history).toHaveTextContent("2 former records");
+    await user.click(history);
+    const formerRecord = history.closest("details")!;
+    expect(
+      within(formerRecord).queryByLabelText("Business assignment"),
+    ).not.toBeInTheDocument();
+    expect(within(formerRecord).getAllByText(/Former worker/)).toHaveLength(2);
+    expect(
+      within(candidates).queryByText("Maria Ortiz"),
+    ).not.toBeInTheDocument();
   });
 });

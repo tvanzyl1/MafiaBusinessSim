@@ -13,7 +13,7 @@ Conceptual contract; implement fields incrementally by milestone, not speculativ
 | Parcel         | fixed definition ID, districtId, development availability                                                                               |
 | Property/unit  | ownerRef, parcelId, unitIds, type, condition, valuation, listing                                                                        |
 | Lease          | unitId, tenantRef, ownerRef or derived landlord, start/end, rent, deposit, arrears, status                                              |
-| Business       | ownerRef, unitId, definitionId, status, stock locations, staffing, manager, pricing, popularity, condition                              |
+| Business       | stable businessId, player-facing trading name, ownerRef, unitId, definitionId, status, stock locations, staffing, manager, pricing, popularity, condition |
 | Vehicle        | ownerRef, definitionId, capacity, condition, reservations, location                                                                     |
 | Employee       | personId, employerRef, role, salary, competence, morale, loyalty, ambition, reliability                                                 |
 | Inventory      | locationId, resourceId, onHand, reserved, cost basis; inbound space reservation                                                         |

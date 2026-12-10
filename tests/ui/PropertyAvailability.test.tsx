@@ -250,6 +250,7 @@ describe("M17 property and business availability explanations", () => {
         businesses: [
           {
             businessId: "business.ui-rival-stall",
+            name: "Market Corner",
             definitionId: "business.trading-stall",
             propertyId: "property.southside-market-stall",
             ownerId: faction.organizationId,

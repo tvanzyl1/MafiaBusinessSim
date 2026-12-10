@@ -77,6 +77,48 @@ function configure(
 }
 
 describe("M12 earned delegation and management by exception", () => {
+  it("does not rehire a dismissed worker during automatic replacement", () => {
+    const { state: preparedState, businessId, managerId } = prepared();
+    let state = apply(preparedState, {
+      type: "recruitEmployee",
+      definitionId: "employee.maria-ortiz",
+    });
+    const maria = state.workforceState.employees.find(
+      (entry) => entry.definitionId === "employee.maria-ortiz",
+    )!;
+    state = apply(state, {
+      type: "assignEmployee",
+      employeeId: maria.employeeId,
+      businessId,
+    });
+    state = configure(state, businessId, managerId);
+    state = apply(state, {
+      type: "dismissEmployee",
+      employeeId: maria.employeeId,
+    });
+
+    const reviewed = advance(state, 360);
+    expect(reviewed.ok).toBe(true);
+    if (!reviewed.ok) return;
+    const mariaRecords = reviewed.value.workforceState.employees.filter(
+      (entry) => entry.definitionId === "employee.maria-ortiz",
+    );
+    expect(mariaRecords).toHaveLength(1);
+    expect(mariaRecords[0]).toMatchObject({
+      employeeId: maria.employeeId,
+      status: "dismissed",
+      assignedBusinessId: null,
+    });
+    expect(
+      reviewed.value.workforceState.employees.some(
+        (entry) =>
+          entry.definitionId === "employee.gerald-price" &&
+          entry.status === "active" &&
+          entry.assignedBusinessId === businessId,
+      ),
+    ).toBe(true);
+  });
+
   it("pauses an old business policy and records an exception when its manager is reassigned", () => {
     const { state: preparedState, businessId, managerId } = prepared();
     const configured = configure(preparedState, businessId, managerId);

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — M23 business names and personnel roster
+
+- Businesses can be named at establishment and renamed later. Business, management, personnel, dashboard payroll, and event views use trading names while internal IDs remain stable. Existing saves migrate to deterministic type-and-property names in schema 15.
+- Dismissed named candidates no longer return to manual hiring or automatic worker replacement. Personnel groups employment history by candidate, keeps former staff read-only, and preserves individual arrears.
+
 ## Unreleased — manager reassignment recovery
 
 - Reassigning a manager now pauses their old business policy and records an owner-attention exception. Management explains when a paused policy has no eligible manager, disables the stale resume action, and applies the selected replacement when resuming.

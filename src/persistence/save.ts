@@ -19,14 +19,15 @@ import { initializeTerritory } from "../engine/territory";
 import { initializeManagement } from "../engine/management";
 import { initializeCampaign } from "../engine/campaign";
 import { PROPERTY_DEFINITIONS } from "../content/city";
+import { defaultBusinessName } from "../engine/businessNames";
 
 export const SAVE_FORMAT = "neon-syndicate-save";
-export const CURRENT_SCHEMA_VERSION = 14;
+export const CURRENT_SCHEMA_VERSION = 15;
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 
 export type SaveEnvelope = {
   format: typeof SAVE_FORMAT;
-  schemaVersion: 14;
+  schemaVersion: 15;
   contentVersion: string;
   gameVersion: string;
   buildId: string;
@@ -56,7 +57,7 @@ export function createEnvelope(input: {
   const envelope: SaveEnvelope = {
     format: SAVE_FORMAT,
     schemaVersion: CURRENT_SCHEMA_VERSION,
-    contentVersion: input.contentVersion ?? "14",
+    contentVersion: input.contentVersion ?? "15",
     gameVersion: __APP_VERSION__,
     buildId: __BUILD_ID__,
     profileId: input.profileId,
@@ -170,12 +171,20 @@ function migrateEnvelope(record: Record<string, unknown>): DecodeResult {
       value: record as unknown as SaveEnvelope,
       migrated: false,
     };
-  if (record.schemaVersion === 13 && record.format === SAVE_FORMAT)
-    return migrateV13ToV14({
+  if (record.schemaVersion === 14 && record.format === SAVE_FORMAT)
+    return migrateV14ToV15({
       ok: true,
       value: record as unknown as SaveEnvelope,
       migrated: false,
     });
+  if (record.schemaVersion === 13 && record.format === SAVE_FORMAT)
+    return migrateV14ToV15(
+      migrateV13ToV14({
+        ok: true,
+        value: record as unknown as SaveEnvelope,
+        migrated: false,
+      }),
+    );
   if (record.schemaVersion === 0 && record.format === SAVE_FORMAT) {
     const migrated: Record<string, unknown> = {
       ...record,
@@ -745,7 +754,7 @@ function migrateV11ToV12(previous: DecodeResult): DecodeResult {
 }
 
 function migrateV12ToV13(previous: DecodeResult): DecodeResult {
-  return migrateV13ToV14(migrateV12ToV13Base(previous));
+  return migrateV14ToV15(migrateV13ToV14(migrateV12ToV13Base(previous)));
 }
 
 function migrateV12ToV13Base(previous: DecodeResult): DecodeResult {
@@ -845,18 +854,59 @@ function migrateV13ToV14(previous: DecodeResult): DecodeResult {
     personal: { ...personalV13, homePropertyId: null },
     realEstate,
   } as unknown as GameState;
-  const validation = validateState(migratedState);
-  if (!validation.ok)
-    return {
-      ok: false,
-      error: "M15 save cannot safely initialize property ownership records.",
-    };
   return {
     ok: true,
     value: {
       ...record,
       schemaVersion: 14,
       contentVersion: "14",
+      gameState: migratedState,
+    } as unknown as SaveEnvelope,
+    migrated: true,
+  };
+}
+
+function migrateV14ToV15(previous: DecodeResult): DecodeResult {
+  if (!previous.ok) return previous;
+  const record = previous.value as unknown as Record<string, unknown>;
+  if (
+    !isRecord(record.gameState) ||
+    record.gameState.stateVersion !== 14 ||
+    !isRecord(record.gameState.businessState) ||
+    !Array.isArray(record.gameState.businessState.businesses)
+  )
+    return { ok: false, error: "M22 game state cannot migrate to M23." };
+  const gameState = record.gameState as Record<string, unknown>;
+  const businessState = gameState.businessState as Record<string, unknown>;
+  const businesses = (businessState.businesses as unknown[]).map((entry) => {
+    if (
+      !isRecord(entry) ||
+      typeof entry.definitionId !== "string" ||
+      typeof entry.propertyId !== "string"
+    )
+      return entry;
+    return {
+      ...entry,
+      name: defaultBusinessName(entry.definitionId, entry.propertyId),
+    };
+  });
+  const migratedState = {
+    ...gameState,
+    stateVersion: 15,
+    businessState: { ...businessState, businesses },
+  } as unknown as GameState;
+  const validation = validateState(migratedState);
+  if (!validation.ok)
+    return {
+      ok: false,
+      error: "M22 save cannot safely initialize business trading names.",
+    };
+  return {
+    ok: true,
+    value: {
+      ...record,
+      schemaVersion: 15,
+      contentVersion: "15",
       gameState: migratedState,
     } as unknown as SaveEnvelope,
     migrated: true,

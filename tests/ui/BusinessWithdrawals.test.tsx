@@ -69,4 +69,34 @@ describe("M22 business withdrawals", () => {
     await user.type(amount, "101.00");
     expect(withdraw).toBeDisabled();
   });
+
+  it("shows the trading name and sends a rename command", async () => {
+    const user = userEvent.setup();
+    const state = businessState();
+    const onCommand = vi.fn();
+    render(
+      <Businesses
+        envelope={{ gameState: state } as SaveEnvelope}
+        loading={false}
+        onCommand={onCommand}
+      />,
+    );
+
+    expect(
+      screen.getByRole("heading", {
+        name: "Trading Stall · Southside Market Stall",
+      }),
+    ).toBeInTheDocument();
+    const name = screen.getByLabelText("Trading name", {
+      selector: "input#business-name-business-000001",
+    });
+    await user.clear(name);
+    await user.type(name, "Neon Suds");
+    await user.click(screen.getByRole("button", { name: "Save name" }));
+    expect(onCommand).toHaveBeenCalledWith({
+      type: "renameBusiness",
+      businessId: "business-000001",
+      name: "Neon Suds",
+    });
+  });
 });

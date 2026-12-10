@@ -31,7 +31,7 @@ if (
   !/^\d+\.\d+\.\d+$/.test(version.appVersion) ||
   version.appVersion !== expectedAppVersion ||
   !version.buildId ||
-  version.schemaVersion !== 14
+  version.schemaVersion !== 15
 ) {
   throw new Error(
     "version.json must contain valid app, build and schema versions.",

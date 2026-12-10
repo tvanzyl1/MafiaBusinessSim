@@ -20,6 +20,7 @@ import {
   supplierPriceIndexBps,
 } from "./marketPricing";
 import { propertyDefinitionForState } from "./propertyCatalog";
+import { defaultBusinessName, normalizeBusinessName } from "./businessNames";
 import type {
   BusinessCommand,
   BusinessHourTask,
@@ -85,6 +86,8 @@ function executeBusinessCommandAsOwner(
   switch (command.type) {
     case "establishBusiness":
       return establishBusiness(state, command, ownerId);
+    case "renameBusiness":
+      return renameBusiness(state, command, ownerId);
     case "purchaseBusinessSupply":
       return purchaseSupply(state, command);
     case "fundBusiness":
@@ -380,6 +383,15 @@ function establishBusiness(
       "INVALID_BUSINESS",
       "Business or property definition was not found.",
     );
+  const name =
+    command.name === undefined
+      ? defaultBusinessName(command.definitionId, command.propertyId)
+      : normalizeBusinessName(command.name);
+  if (!name)
+    return failure(
+      "INVALID_BUSINESS",
+      "Business name must contain 1–40 non-whitespace characters.",
+    );
   const lease = state.realEstate.leases.find(
     (entry) =>
       entry.propertyId === command.propertyId && entry.status === "active",
@@ -466,6 +478,7 @@ function establishBusiness(
   if (!posted.ok) return posted;
   const business: BusinessInstance = {
     businessId,
+    name,
     definitionId: definition.id,
     propertyId: command.propertyId,
     ownerId,
@@ -506,6 +519,48 @@ function establishBusiness(
         nextBusinessNumber: state.businessState.nextBusinessNumber + 1,
       },
       scheduledTasks: [...posted.value.scheduledTasks, task],
+    },
+  };
+}
+
+function renameBusiness(
+  state: GameState,
+  command: Extract<BusinessCommand, { type: "renameBusiness" }>,
+  ownerId: string,
+): Result<GameState> {
+  const business = state.businessState.businesses.find(
+    (entry) => entry.businessId === command.businessId,
+  );
+  const name = normalizeBusinessName(command.name);
+  if (!name)
+    return failure(
+      "INVALID_BUSINESS",
+      "Business name must contain 1–40 non-whitespace characters.",
+    );
+  if (
+    !business ||
+    business.ownerId !== state.playerId ||
+    ownerId !== state.playerId ||
+    business.status !== "active"
+  )
+    return failure(
+      "INVALID_BUSINESS",
+      "Only an active player-owned business can be renamed.",
+    );
+  return {
+    ok: true,
+    value: {
+      ...state,
+      revision: state.revision + 1,
+      appliedRequestIds: appendAppliedRequestIds(state.appliedRequestIds, [
+        command.requestId,
+      ]),
+      businessState: {
+        ...state.businessState,
+        businesses: state.businessState.businesses.map((entry) =>
+          entry.businessId === business.businessId ? { ...entry, name } : entry,
+        ),
+      },
     },
   };
 }
@@ -1242,6 +1297,10 @@ export function validateBusinessState(state: GameState): boolean {
       ) ||
       ids.has(business.businessId) ||
       !business.businessId.trim() ||
+      typeof business.name !== "string" ||
+      business.name !== business.name.trim() ||
+      business.name.length < 1 ||
+      business.name.length > 40 ||
       (business.status !== "sold" && !ownerIsKnown) ||
       (business.status === "sold" && business.ownerId !== "owner.market") ||
       !["active", "closed", "sold"].includes(business.status) ||
