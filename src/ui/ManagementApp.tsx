@@ -315,6 +315,24 @@ export function ManagementApp({
                                 ? "Automation active"
                                 : "Owner override · paused"}
                           </p>
+                          <label className="management-policy-option">
+                            <input
+                              type="checkbox"
+                              checked={policy.autoReplaceWorker}
+                              disabled={disabled || !policyManager}
+                              onChange={(event) =>
+                                managerId &&
+                                onCommand({
+                                  ...policy,
+                                  type: "configureBusinessManagement",
+                                  managerEmployeeId: managerId,
+                                  autoReplaceWorker:
+                                    event.currentTarget.checked,
+                                })
+                              }
+                            />
+                            Replace vacant worker automatically
+                          </label>
                           {!policyManager && assignedManagers.length === 0 && (
                             <p className="muted">
                               Hire and assign a supervisor or manager in

@@ -626,6 +626,20 @@ h2 {
   margin: 0.5rem 0;
 }
 
+.management-policy-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.management-policy-option input[type="checkbox"] {
+  width: 1.1rem;
+  min-height: 1.1rem;
+  margin: 0;
+  padding: 0;
+}
+
 .management-business button,
 .management-exception button {
   margin-top: 0.75rem;

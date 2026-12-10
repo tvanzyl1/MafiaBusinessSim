@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — management worker replacement control
+
+- Management now exposes a per-business control for automatic worker replacement, so owners can stop replacement attempts while keeping the rest of a manager policy active.
+
 ## Unreleased — M23 business names and personnel roster
 
 - Businesses can be named at establishment and renamed later. Business, management, personnel, dashboard payroll, and event views use trading names while internal IDs remain stable. Existing saves migrate to deterministic type-and-property names in schema 15.

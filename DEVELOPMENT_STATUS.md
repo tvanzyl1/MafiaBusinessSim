@@ -1,5 +1,11 @@
 # Development status
 
+## Management worker-replacement control — 2026-12-10
+
+Added a per-business Management checkbox for automatic worker replacement. Owners can disable replacement attempts while leaving other manager automation active. The existing open exception still needs to be marked reviewed.
+
+Validation: `npm test -- tests/ui/ManagementApp.test.tsx` passed (3 tests); `npm run typecheck`, `npm run lint`, and `npm run format:check` passed. Broader validation was not run.
+
 ## M23 implementation — 2026-12-10
 
 Owner authorized M23 implementation on 2026-12-10. The business and personnel scope is confirmed in C29. Added editable trading names, save schema 15 migration, consistent display labels, prevention of dismissed candidates returning to hiring/replacement, and grouped former employment history with individual arrears preserved.
